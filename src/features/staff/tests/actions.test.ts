@@ -7,10 +7,12 @@ vi.mock("../service", () => ({
   updateStaffAccount: vi.fn(),
   resetStaffPassword: vi.fn(),
   changeStaffActive: vi.fn(),
+  promoteStaffAccount: vi.fn(),
+  revertStaffProbation: vi.fn(),
 }));
 
 import { requireOwner } from "@/lib/auth";
-import { createStaff, resetPassword, setStaffActive, updateStaff } from "../actions";
+import { createStaff, promoteStaff, resetPassword, revertProbation, setStaffActive, updateStaff } from "../actions";
 import * as service from "../service";
 
 function form(values: Record<string, string>) {
@@ -49,5 +51,39 @@ describe("validate", () => {
   it("tên đăng nhập sai trả COMMON_001", async () => {
     const r = await createStaff(undefined, form({ username: "a b", fullName: "A", password: "mk1234", defaultRate: "" }));
     expect(r.success === false && r.error.code).toBe("COMMON_001");
+  });
+});
+
+describe("thử việc", () => {
+  const ok = { success: true as const, data: {} as never };
+  beforeEach(() => {
+    vi.mocked(requireOwner).mockResolvedValue({} as never);
+  });
+
+  it("tạo nhân viên: tích Thử việc thì isProbation = true, không tích là false", async () => {
+    vi.mocked(service.createStaffAccount).mockResolvedValue(ok);
+    const base = { username: "abc", fullName: "A", password: "mk1234", defaultRate: "" };
+    await createStaff(undefined, form({ ...base, isProbation: "on" }));
+    await createStaff(undefined, form(base));
+    expect(vi.mocked(service.createStaffAccount).mock.calls.map((c) => c[0].isProbation)).toEqual([true, false]);
+  });
+
+  it("người không phải chủ quán không lên chính thức, không đưa về thử việc được", async () => {
+    vi.mocked(requireOwner).mockRejectedValue(new Error("NEXT_REDIRECT"));
+    await expect(promoteStaff(undefined, form({ id: "2" }))).rejects.toThrow("NEXT_REDIRECT");
+    await expect(revertProbation(undefined, form({ id: "2" }))).rejects.toThrow("NEXT_REDIRECT");
+    expect(service.promoteStaffAccount).not.toHaveBeenCalled();
+    expect(service.revertStaffProbation).not.toHaveBeenCalled();
+  });
+
+  it("id sai trả COMMON_001, id đúng gọi service", async () => {
+    const bad = await promoteStaff(undefined, form({ id: "abc" }));
+    expect(bad.success === false && bad.error.code).toBe("COMMON_001");
+    vi.mocked(service.promoteStaffAccount).mockResolvedValue(ok);
+    vi.mocked(service.revertStaffProbation).mockResolvedValue(ok);
+    await promoteStaff(undefined, form({ id: "2" }));
+    await revertProbation(undefined, form({ id: "2" }));
+    expect(service.promoteStaffAccount).toHaveBeenCalledWith(2);
+    expect(service.revertStaffProbation).toHaveBeenCalledWith(2);
   });
 });

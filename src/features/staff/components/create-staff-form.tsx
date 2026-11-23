@@ -41,6 +41,10 @@ export function CreateStaffForm({ onDone, onCancel }: CreateStaffFormProps) {
         Lương mặc định mọi ca (đ/giờ, có thể để trống)
         <input name="defaultRate" inputMode="numeric" placeholder="Ví dụ 27000" className="input" />
       </label>
+      <label className="flex items-center gap-2 text-sm text-stone-700">
+        <input type="checkbox" name="isProbation" defaultChecked className="size-4" />
+        Thử việc (tính mức thử việc cho tới khi bấm &ldquo;Lên chính thức&rdquo;)
+      </label>
       <FormMessage state={state} successText="Đã tạo nhân viên." />
       <div className="grid grid-cols-2 gap-3">
         <button type="button" onClick={onCancel} className="btn-secondary">

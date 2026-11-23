@@ -27,6 +27,11 @@ export const createStaffSchema = z.object({
   fullName: fullNameField,
   password: passwordField,
   defaultRate: defaultRateField,
+  // Ô tích: có giá trị "on" là thử việc
+  isProbation: z
+    .string()
+    .optional()
+    .transform((v) => v === "on" || v === "true"),
 });
 
 export const updateStaffSchema = z.object({
@@ -44,3 +49,5 @@ export const setStaffActiveSchema = z.object({
   id: idField,
   isActive: z.enum(["true", "false"]).transform((v) => v === "true"),
 });
+
+export const staffIdSchema = z.object({ id: idField });

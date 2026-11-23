@@ -7,12 +7,15 @@ import {
   createStaffSchema,
   resetPasswordSchema,
   setStaffActiveSchema,
+  staffIdSchema,
   updateStaffSchema,
 } from "./schemas";
 import {
   changeStaffActive,
   createStaffAccount,
+  promoteStaffAccount,
   resetStaffPassword,
+  revertStaffProbation,
   updateStaffAccount,
 } from "./service";
 
@@ -45,6 +48,7 @@ export async function createStaff(
     fullName: field(formData, "fullName"),
     password: field(formData, "password"),
     defaultRate: field(formData, "defaultRate"),
+    isProbation: field(formData, "isProbation"),
   });
   if (!parsed.success) return invalid(parsed.error.issues, parsed.error.flatten());
   return done(await createStaffAccount(parsed.data));
@@ -89,4 +93,24 @@ export async function setStaffActive(
   });
   if (!parsed.success) return invalid(parsed.error.issues, parsed.error.flatten());
   return done(await changeStaffActive(parsed.data.id, parsed.data.isActive));
+}
+
+export async function promoteStaff(
+  _prev: ActionResult | undefined,
+  formData: FormData,
+): Promise<ActionResult> {
+  await requireOwner();
+  const parsed = staffIdSchema.safeParse({ id: field(formData, "id") });
+  if (!parsed.success) return invalid(parsed.error.issues, parsed.error.flatten());
+  return done(await promoteStaffAccount(parsed.data.id));
+}
+
+export async function revertProbation(
+  _prev: ActionResult | undefined,
+  formData: FormData,
+): Promise<ActionResult> {
+  await requireOwner();
+  const parsed = staffIdSchema.safeParse({ id: field(formData, "id") });
+  if (!parsed.success) return invalid(parsed.error.issues, parsed.error.flatten());
+  return done(await revertStaffProbation(parsed.data.id));
 }

@@ -1,9 +1,16 @@
 import type { StaffItem } from "../types";
 import { EditStaffForm } from "./edit-staff-form";
+import { ProbationForm } from "./probation-form";
 import { ResetPasswordForm } from "./reset-password-form";
 import { SetActiveForm } from "./set-active-form";
 
 type StaffCardProps = { staff: StaffItem };
+
+// officialFrom là cột DATE (phần ngày theo UTC).
+function formatDayMonth(date: Date): string {
+  const [, month, day] = date.toISOString().slice(0, 10).split("-");
+  return `${day}/${month}`;
+}
 
 export function StaffCard({ staff }: StaffCardProps) {
   return (
@@ -18,6 +25,15 @@ export function StaffCard({ staff }: StaffCardProps) {
             {staff.username}
             {staff.defaultRate !== null && ` · ${staff.defaultRate.toLocaleString("vi-VN")}đ/giờ`}
           </span>
+          {staff.isProbation ? (
+            <span className="mt-1 w-fit rounded-full bg-sky-100 px-2 py-0.5 text-xs font-medium text-sky-800">
+              Thử việc
+            </span>
+          ) : (
+            staff.officialFrom && (
+              <span className="mt-1 text-xs text-stone-500">Chính thức từ {formatDayMonth(staff.officialFrom)}</span>
+            )
+          )}
         </span>
         <span
           className={
@@ -35,6 +51,12 @@ export function StaffCard({ staff }: StaffCardProps) {
       <div className="flex flex-col gap-6 border-t border-stone-200 bg-stone-50/50 p-4">
         <EditStaffForm staff={staff} />
         <hr className="border-stone-200" />
+        {(staff.isProbation || staff.officialFrom) && staff.isActive && (
+          <>
+            <ProbationForm staffId={staff.id} isProbation={staff.isProbation} />
+            <hr className="border-stone-200" />
+          </>
+        )}
         <ResetPasswordForm staffId={staff.id} />
         <hr className="border-stone-200" />
         <SetActiveForm staffId={staff.id} isActive={staff.isActive} />

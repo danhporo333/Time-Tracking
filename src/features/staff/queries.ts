@@ -8,6 +8,8 @@ const STAFF_SELECT = {
   fullName: true,
   isActive: true,
   defaultRate: true,
+  isProbation: true,
+  officialFrom: true,
 } as const;
 
 export function findStaffList(filter: StaffFilter) {
@@ -23,7 +25,7 @@ export function findStaffList(filter: StaffFilter) {
 }
 
 export function findUserRole(id: number) {
-  return prisma.user.findUnique({ where: { id }, select: { id: true, role: true } });
+  return prisma.user.findUnique({ where: { id }, select: { id: true, role: true, isProbation: true, officialFrom: true } });
 }
 
 export function insertStaff(data: {
@@ -31,6 +33,7 @@ export function insertStaff(data: {
   fullName: string;
   passwordHash: string;
   defaultRate: number | null;
+  isProbation: boolean;
 }) {
   return prisma.user.create({
     data: { ...data, role: "STAFF" },
@@ -48,4 +51,9 @@ export function updateStaffPassword(id: number, passwordHash: string) {
 
 export function updateStaffActive(id: number, isActive: boolean) {
   return prisma.user.update({ where: { id }, data: { isActive }, select: STAFF_SELECT });
+}
+
+// officialFrom = null nghĩa là đưa lại về thử việc từ đầu.
+export function updateStaffProbation(id: number, data: { isProbation: boolean; officialFrom: Date | null }) {
+  return prisma.user.update({ where: { id }, data, select: STAFF_SELECT });
 }

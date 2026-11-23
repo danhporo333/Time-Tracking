@@ -8,3 +8,7 @@ Quản lý nhân viên: tạo, sửa tên và lương mặc định, đặt lạ
 - Tài khoản chủ quán không hiện trong danh sách và không sửa, đặt lại mật khẩu được ở đây (chủ quán tự đổi ở `/change-password`).
 - `users.default_rate` (cột tùy chọn) chỉ để feature `rates` dùng khi tạo mức lương tháng đầu. Đổi nó không đổi các tháng đã có.
 - Tên đăng nhập: 3-50 ký tự, chữ thường, số, `. _ -`. Mật khẩu 6-72 ký tự. Ô mật khẩu ở form tạo và đặt lại hiện chữ thường để chủ quán đọc cho nhân viên.
+- Thử việc: cột `users.is_probation`, `users.official_from`. Form tạo có ô "Thử việc" tích sẵn (`isProbation`). Thẻ nhân viên hiện nhãn "Thử việc" hoặc "Chính thức từ dd/mm".
+- `promoteStaff` (Action): `is_probation = false`, `official_from = hôm nay` giờ Việt Nam (`promoteStaffAccount`). Đã chính thức: `STAFF_004`.
+- `revertProbation` (Action) sửa khi bấm nhầm: `is_probation = true`, `official_from = null`. Chỉ cho người có `official_from` (đã bấm lên chính thức trên hệ thống), nếu không trả `STAFF_005`, để không tính lại lương cũ của nhân viên cũ thành lương thử việc.
+- `ProbationForm` (hỏi xác nhận bằng `window.confirm`) chỉ hiện với nhân viên đang làm và đang thử việc hoặc đã có `official_from`.
