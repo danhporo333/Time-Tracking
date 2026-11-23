@@ -35,6 +35,7 @@ export function StaffMonthDetailView({ detail }: StaffMonthDetailProps) {
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-stone-900">{formatDateLabel(day.date)}</p>
                   {day.holiday && <p className="text-sm font-medium text-amber-700">Ngày lễ ×2 · {day.holiday}</p>}
+                  {day.probation && !day.off && <p className="text-sm font-medium text-sky-700">Thử việc</p>}
                   {day.off && <p className="text-sm text-stone-500">Off</p>}
                   {day.entries.map((e) => (
                     <p key={e.shift} className="text-sm text-stone-600">

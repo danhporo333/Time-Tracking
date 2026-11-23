@@ -5,15 +5,21 @@ export type PayrollRow = {
   fullName: string;
   username: string;
   isActive: boolean;
+  // Đang thử việc (hiện tại)
+  isProbation: boolean;
+  // Giờ chính thức
   morningHours: number;
   afternoonHours: number;
   morningRate: number | null;
   afternoonRate: number | null;
+  // Giờ thử việc trong tháng (gộp hai ca) và mức thử việc của tháng (null nếu tháng chưa có)
+  probationHours: number;
+  probationRate: number | null;
   bonus: number;
   penalty: number;
   // Tiền ăn uống tại quán, trừ vào lương
   meal: number;
-  // null khi có giờ làm nhưng chưa có mức lương của tháng (RATE_002)
+  // null khi có giờ làm nhưng chưa có mức lương (hoặc mức thử việc) của tháng (RATE_002)
   shiftPay: number | null;
   netPay: number | null;
   missingRate: boolean;
@@ -22,6 +28,7 @@ export type PayrollRow = {
 export type PayrollTotals = {
   morningHours: number;
   afternoonHours: number;
+  probationHours: number;
   shiftPay: number;
   bonus: number;
   penalty: number;
@@ -48,6 +55,8 @@ export type DayDetail = {
   off: boolean;
   // Tên ngày lễ nếu ngày này được nhân đôi, null nếu không
   holiday: string | null;
+  // Ngày này tính mức thử việc
+  probation: boolean;
   entries: DayShiftDetail[];
   pay: number | null;
 };

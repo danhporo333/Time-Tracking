@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculatePay, calculateShiftPay } from "../utils";
+import { calculatePay, calculateShiftPay, isProbationDay, probationCutoffOf } from "../utils";
 
 const base = { morningHours: 0, afternoonHours: 0, morningHolidayHours: 0, afternoonHolidayHours: 0, morningRate: 26000, afternoonRate: 28000, bonus: 0, penalty: 0, meal: 0 };
 
@@ -55,5 +55,42 @@ describe("calculatePay", () => {
 describe("calculateShiftPay", () => {
   it("tiền một ca", () => {
     expect(calculateShiftPay(5.5, 26000)).toBe(143000);
+  });
+});
+
+describe("calculatePay với giờ thử việc", () => {
+  it("chỉ có giờ thử việc: tính theo mức thử việc, không dùng mức hai ca", () => {
+    expect(calculatePay({ ...base, probationHours: 18.5, probationRate: 22000 })).toEqual({ shiftPay: 407000, netPay: 407000 });
+  });
+  it("vừa thử việc vừa chính thức trong tháng", () => {
+    const r = calculatePay({ ...base, morningHours: 8.5, afternoonHours: 10, probationHours: 17, probationRate: 22000 });
+    expect(r.shiftPay).toBe(875000);
+  });
+  it("ngày lễ trong lúc thử việc nhân đôi trên mức thử việc", () => {
+    const r = calculatePay({ ...base, probationHours: 10, probationHolidayHours: 10, probationRate: 22000 });
+    expect(r.shiftPay).toBe(440000);
+  });
+  it("thưởng, phạt, ăn uống áp dụng như thường", () => {
+    const r = calculatePay({ ...base, probationHours: 10, probationRate: 22000, bonus: 30000, penalty: 10000, meal: 5000 });
+    expect(r).toEqual({ shiftPay: 220000, netPay: 235000 });
+  });
+});
+
+describe("probationCutoffOf và isProbationDay", () => {
+  it("đang thử việc là all, mọi ngày đều là thử việc", () => {
+    const cutoff = probationCutoffOf({ isProbation: true, officialFrom: null });
+    expect(cutoff).toBe("all");
+    expect(isProbationDay(cutoff, "2026-11-30")).toBe(true);
+  });
+  it("đã lên chính thức: ngày trước ngày lên là thử việc, từ ngày lên là chính thức", () => {
+    const cutoff = probationCutoffOf({ isProbation: false, officialFrom: new Date("2026-11-15T00:00:00.000Z") });
+    expect(cutoff).toBe("2026-11-15");
+    expect(isProbationDay(cutoff, "2026-11-14")).toBe(true);
+    expect(isProbationDay(cutoff, "2026-11-15")).toBe(false);
+  });
+  it("nhân viên cũ không có mốc: không bao giờ là thử việc", () => {
+    const cutoff = probationCutoffOf({ isProbation: false, officialFrom: null });
+    expect(cutoff).toBeUndefined();
+    expect(isProbationDay(cutoff, "2026-11-01")).toBe(false);
   });
 });

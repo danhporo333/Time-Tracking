@@ -22,7 +22,7 @@ describe("calculatePay với ngày lễ nhân đôi lương ca", () => {
   });
 
   it("ca chiều ngày lễ: 10 giờ × 28.000 × 2 = 560.000", () => {
-    expect(calculatePay({ ...base, afternoonHours: 10, afternoonHolidayHours: 10 }).shiftPay).toBe(560000);
+    expect(calculatePay({ ...base, afternoonHours: 10, afternoonHolidayHours: 10, probationHours: 0, probationHolidayHours: 0 }).shiftPay).toBe(560000);
   });
 
   it("tháng có cả ngày thường và ngày lễ: giờ lễ được cộng thêm một lần", () => {

@@ -2,18 +2,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/features/adjustments", () => ({ getAdjustmentTotals: vi.fn(), listAdjustments: vi.fn() }));
 vi.mock("@/features/attendance", () => ({ getMonthHours: vi.fn(), getUserMonthDays: vi.fn() }));
-vi.mock("@/features/rates", () => ({ getRatesForMonth: vi.fn() }));
-vi.mock("../queries", () => ({ findStaffForPayroll: vi.fn(), findStaffById: vi.fn() }));
+vi.mock("@/features/rates", () => ({ getRatesForMonth: vi.fn(), getProbationRate: vi.fn() }));
+vi.mock("../queries", () => ({ findStaffForPayroll: vi.fn(), findStaffById: vi.fn(), findProbationStaff: vi.fn() }));
 
 import { getAdjustmentTotals, listAdjustments } from "@/features/adjustments";
 import { getMonthHours, getUserMonthDays } from "@/features/attendance";
-import { getRatesForMonth } from "@/features/rates";
-import { findStaffById, findStaffForPayroll } from "../queries";
+import { getProbationRate, getRatesForMonth } from "@/features/rates";
+import { findProbationStaff, findStaffById, findStaffForPayroll } from "../queries";
 import { getMonthlyPayroll, getStaffMonthDetail } from "../service";
 
-const hoang = { id: 3, username: "hoang", fullName: "Hoàng", isActive: true };
-const lan = { id: 4, username: "lan", fullName: "Lan", isActive: true };
-const minh = { id: 5, username: "minh", fullName: "Minh", isActive: false };
+const hoang = { id: 3, username: "hoang", fullName: "Hoàng", isActive: true, isProbation: false, officialFrom: null };
+const lan = { id: 4, username: "lan", fullName: "Lan", isActive: true, isProbation: false, officialFrom: null };
+const minh = { id: 5, username: "minh", fullName: "Minh", isActive: false, isProbation: false, officialFrom: null };
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -22,11 +22,13 @@ beforeEach(() => {
   vi.mocked(getAdjustmentTotals).mockResolvedValue([]);
   vi.mocked(getUserMonthDays).mockResolvedValue([]);
   vi.mocked(listAdjustments).mockResolvedValue([]);
+  vi.mocked(findProbationStaff).mockResolvedValue([]);
+  vi.mocked(getProbationRate).mockResolvedValue(22000);
 });
 
 describe("getMonthlyPayroll", () => {
   it("tính lương theo giờ, mức, thưởng và phạt của từng người", async () => {
-    vi.mocked(getMonthHours).mockResolvedValue([{ userId: 3, morningHours: 14, afternoonHours: 10, morningHolidayHours: 0, afternoonHolidayHours: 0 }]);
+    vi.mocked(getMonthHours).mockResolvedValue([{ userId: 3, morningHours: 14, afternoonHours: 10, morningHolidayHours: 0, afternoonHolidayHours: 0, probationHours: 0, probationHolidayHours: 0 }]);
     vi.mocked(getRatesForMonth).mockResolvedValue([{ userId: 3, morningRate: 26000, afternoonRate: 28000 }]);
     vi.mocked(getAdjustmentTotals).mockResolvedValue([{ userId: 3, bonus: 50000, penalty: 20000, meal: 30000 }]);
     vi.mocked(findStaffForPayroll).mockResolvedValue([hoang]);
@@ -46,8 +48,8 @@ describe("getMonthlyPayroll", () => {
 
   it("có giờ làm nhưng chưa có mức lương: đánh dấu thiếu, không tính tiền, không cộng vào tổng", async () => {
     vi.mocked(getMonthHours).mockResolvedValue([
-      { userId: 3, morningHours: 8.5, afternoonHours: 0, morningHolidayHours: 0, afternoonHolidayHours: 0 },
-      { userId: 4, morningHours: 8.5, afternoonHours: 0, morningHolidayHours: 0, afternoonHolidayHours: 0 },
+      { userId: 3, morningHours: 8.5, afternoonHours: 0, morningHolidayHours: 0, afternoonHolidayHours: 0, probationHours: 0, probationHolidayHours: 0 },
+      { userId: 4, morningHours: 8.5, afternoonHours: 0, morningHolidayHours: 0, afternoonHolidayHours: 0, probationHours: 0, probationHolidayHours: 0 },
     ]);
     vi.mocked(getRatesForMonth).mockResolvedValue([{ userId: 3, morningRate: 26000, afternoonRate: 28000 }]);
     vi.mocked(findStaffForPayroll).mockResolvedValue([hoang, lan]);
@@ -67,7 +69,7 @@ describe("getMonthlyPayroll", () => {
   });
 
   it("yêu cầu cả người đã nghỉ việc có dữ liệu trong tháng", async () => {
-    vi.mocked(getMonthHours).mockResolvedValue([{ userId: 5, morningHours: 8, afternoonHours: 0, morningHolidayHours: 0, afternoonHolidayHours: 0 }]);
+    vi.mocked(getMonthHours).mockResolvedValue([{ userId: 5, morningHours: 8, afternoonHours: 0, morningHolidayHours: 0, afternoonHolidayHours: 0, probationHours: 0, probationHolidayHours: 0 }]);
     vi.mocked(getAdjustmentTotals).mockResolvedValue([{ userId: 4, bonus: 1000, penalty: 0, meal: 0 }]);
     vi.mocked(getRatesForMonth).mockResolvedValue([{ userId: 5, morningRate: 24000, afternoonRate: 26000 }]);
     vi.mocked(findStaffForPayroll).mockResolvedValue([lan, minh]);
@@ -95,7 +97,7 @@ describe("getStaffMonthDetail", () => {
 
   it("gom từng ngày: hai ca trong một ngày, ngày Off, tiền từng ngày", async () => {
     vi.mocked(findStaffById).mockResolvedValue(hoang);
-    vi.mocked(getMonthHours).mockResolvedValue([{ userId: 3, morningHours: 22.5, afternoonHours: 10, morningHolidayHours: 0, afternoonHolidayHours: 0 }]);
+    vi.mocked(getMonthHours).mockResolvedValue([{ userId: 3, morningHours: 22.5, afternoonHours: 10, morningHolidayHours: 0, afternoonHolidayHours: 0, probationHours: 0, probationHolidayHours: 0 }]);
     vi.mocked(getRatesForMonth).mockResolvedValue([{ userId: 3, morningRate: 26000, afternoonRate: 28000 }]);
     vi.mocked(getUserMonthDays).mockResolvedValue([
       { date: "2026-11-01", off: false, shift: "MORNING", hours: 8.5, note: null , holiday: null },
@@ -116,7 +118,7 @@ describe("getStaffMonthDetail", () => {
 
   it("thiếu mức lương thì tiền từng ngày là null", async () => {
     vi.mocked(findStaffById).mockResolvedValue(lan);
-    vi.mocked(getMonthHours).mockResolvedValue([{ userId: 4, morningHours: 8.5, afternoonHours: 0, morningHolidayHours: 0, afternoonHolidayHours: 0 }]);
+    vi.mocked(getMonthHours).mockResolvedValue([{ userId: 4, morningHours: 8.5, afternoonHours: 0, morningHolidayHours: 0, afternoonHolidayHours: 0, probationHours: 0, probationHolidayHours: 0 }]);
     vi.mocked(getUserMonthDays).mockResolvedValue([{ date: "2026-11-01", off: false, shift: "MORNING", hours: 8.5, note: null , holiday: null }]);
 
     const d = await getStaffMonthDetail(4, "2026-11");
@@ -128,10 +130,105 @@ describe("getStaffMonthDetail", () => {
   it("chỉ đọc dữ liệu của đúng nhân viên được hỏi", async () => {
     vi.mocked(findStaffById).mockResolvedValue(hoang);
     await getStaffMonthDetail(3, "2026-11");
-    expect(getMonthHours).toHaveBeenCalledWith("2026-11", 3);
+    expect(getMonthHours).toHaveBeenCalledWith("2026-11", 3, new Map());
     expect(getRatesForMonth).toHaveBeenCalledWith("2026-11", 3);
     expect(getAdjustmentTotals).toHaveBeenCalledWith("2026-11", 3);
     expect(getUserMonthDays).toHaveBeenCalledWith(3, "2026-11");
     expect(listAdjustments).toHaveBeenCalledWith("2026-11", 3);
+  });
+});
+
+describe("nhân viên thử việc", () => {
+  const tuan = { id: 6, username: "tuan", fullName: "Tuấn", isActive: true, isProbation: true, officialFrom: null };
+  const vy = {
+    id: 7,
+    username: "vy",
+    fullName: "Vy",
+    isActive: true,
+    isProbation: false,
+    officialFrom: new Date("2026-11-03T00:00:00.000Z"),
+  };
+  const noHours = { morningHours: 0, afternoonHours: 0, morningHolidayHours: 0, afternoonHolidayHours: 0 };
+
+  it("truyền mốc thử việc cho attendance: đang thử việc là all, đã lên chính thức là ngày lên", async () => {
+    vi.mocked(findProbationStaff).mockResolvedValue([tuan, vy]);
+    vi.mocked(findStaffForPayroll).mockResolvedValue([]);
+
+    await getMonthlyPayroll("2026-11");
+
+    expect(findProbationStaff).toHaveBeenCalledWith("2026-11");
+    expect(getMonthHours).toHaveBeenCalledWith("2026-11", undefined, new Map([[6, "all"], [7, "2026-11-03"]]));
+  });
+
+  it("giờ thử việc tính theo mức thử việc của tháng, cộng thưởng phạt như thường", async () => {
+    vi.mocked(findProbationStaff).mockResolvedValue([tuan]);
+    vi.mocked(findStaffForPayroll).mockResolvedValue([tuan]);
+    vi.mocked(getMonthHours).mockResolvedValue([{ userId: 6, ...noHours, probationHours: 18.5, probationHolidayHours: 0 }]);
+    vi.mocked(getRatesForMonth).mockResolvedValue([{ userId: 6, morningRate: 26000, afternoonRate: 28000 }]);
+    vi.mocked(getAdjustmentTotals).mockResolvedValue([{ userId: 6, bonus: 10000, penalty: 0, meal: 5000 }]);
+
+    const p = await getMonthlyPayroll("2026-11");
+
+    // 18,5 × 22.000 = 407.000
+    expect(p.rows[0]).toMatchObject({ isProbation: true, probationHours: 18.5, probationRate: 22000, shiftPay: 407000, netPay: 412000 });
+    expect(p.totals.probationHours).toBe(18.5);
+  });
+
+  it("lên chính thức giữa tháng: phần thử việc 22.000, phần chính thức theo mức tháng", async () => {
+    vi.mocked(findProbationStaff).mockResolvedValue([vy]);
+    vi.mocked(findStaffForPayroll).mockResolvedValue([vy]);
+    vi.mocked(getMonthHours).mockResolvedValue([
+      { userId: 7, morningHours: 8.5, afternoonHours: 10, morningHolidayHours: 0, afternoonHolidayHours: 0, probationHours: 17, probationHolidayHours: 0 },
+    ]);
+    vi.mocked(getRatesForMonth).mockResolvedValue([{ userId: 7, morningRate: 26000, afternoonRate: 28000 }]);
+
+    const p = await getMonthlyPayroll("2026-11");
+
+    // 17 × 22.000 + 8,5 × 26.000 + 10 × 28.000 = 374.000 + 221.000 + 280.000
+    expect(p.rows[0]).toMatchObject({ isProbation: false, shiftPay: 875000 });
+  });
+
+  it("có giờ thử việc nhưng tháng chưa có mức thử việc: thiếu mức, không tính tiền", async () => {
+    vi.mocked(findProbationStaff).mockResolvedValue([tuan]);
+    vi.mocked(findStaffForPayroll).mockResolvedValue([tuan]);
+    vi.mocked(getProbationRate).mockResolvedValue(null);
+    vi.mocked(getMonthHours).mockResolvedValue([{ userId: 6, ...noHours, probationHours: 8.5, probationHolidayHours: 0 }]);
+    vi.mocked(getRatesForMonth).mockResolvedValue([{ userId: 6, morningRate: 26000, afternoonRate: 28000 }]);
+
+    const p = await getMonthlyPayroll("2026-11");
+
+    expect(p.rows[0]).toMatchObject({ missingRate: true, shiftPay: null, probationRate: null });
+  });
+
+  it("chỉ có giờ thử việc thì không cần dòng mức chính thức", async () => {
+    vi.mocked(findProbationStaff).mockResolvedValue([tuan]);
+    vi.mocked(findStaffForPayroll).mockResolvedValue([tuan]);
+    vi.mocked(getMonthHours).mockResolvedValue([{ userId: 6, ...noHours, probationHours: 10, probationHolidayHours: 0 }]);
+
+    const p = await getMonthlyPayroll("2026-11");
+
+    expect(p.rows[0]).toMatchObject({ missingRate: false, shiftPay: 220000 });
+  });
+
+  it("chi tiết từng ngày: ngày trước khi lên chính thức tính mức thử việc, ngày lễ thử việc ×2", async () => {
+    vi.mocked(findStaffById).mockResolvedValue(vy);
+    vi.mocked(getMonthHours).mockResolvedValue([
+      { userId: 7, morningHours: 8.5, afternoonHours: 0, morningHolidayHours: 0, afternoonHolidayHours: 0, probationHours: 18.5, probationHolidayHours: 10 },
+    ]);
+    vi.mocked(getRatesForMonth).mockResolvedValue([{ userId: 7, morningRate: 26000, afternoonRate: 28000 }]);
+    vi.mocked(getUserMonthDays).mockResolvedValue([
+      { date: "2026-11-01", off: false, shift: "MORNING", hours: 8.5, note: null, holiday: null },
+      { date: "2026-11-02", off: false, shift: "AFTERNOON", hours: 10, note: null, holiday: "Lễ" },
+      { date: "2026-11-03", off: false, shift: "MORNING", hours: 8.5, note: null, holiday: null },
+    ]);
+
+    const d = await getStaffMonthDetail(7, "2026-11");
+
+    expect(getMonthHours).toHaveBeenCalledWith("2026-11", 7, new Map([[7, "2026-11-03"]]));
+    expect(d?.days.map((x) => x.probation)).toEqual([true, true, false]);
+    // 8,5 × 22.000; 10 × 22.000 × 2; 8,5 × 26.000
+    expect(d?.days.map((x) => x.pay)).toEqual([187000, 440000, 221000]);
+    // (18,5 + 10) × 22.000 + 8,5 × 26.000 = 627.000 + 221.000
+    expect(d?.summary.shiftPay).toBe(848000);
   });
 });

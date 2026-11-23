@@ -18,6 +18,11 @@ export function PayrollList({ month, rows }: PayrollListProps) {
                 <p className="truncate font-semibold text-stone-900">{row.fullName}</p>
                 <p className="truncate text-sm text-stone-500">{row.username}</p>
               </div>
+              {row.isProbation && row.isActive && (
+                <span className="shrink-0 rounded-full bg-sky-100 px-2.5 py-1 text-xs font-medium text-sky-800">
+                  Thử việc
+                </span>
+              )}
               {!row.isActive && (
                 <span className="shrink-0 rounded-full bg-stone-200 px-2.5 py-1 text-xs font-medium text-stone-700">
                   Đã nghỉ

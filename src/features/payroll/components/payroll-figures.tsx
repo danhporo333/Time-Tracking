@@ -9,6 +9,17 @@ export function PayrollFigures({ row }: PayrollFiguresProps) {
   return (
     <div className="flex flex-col gap-3">
       <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+        {(row.probationHours > 0 || row.isProbation) && (
+          <div className="col-span-2">
+            <dt className="text-stone-500">Thử việc (cả hai ca)</dt>
+            <dd className="font-medium">
+              {formatHours(row.probationHours)} giờ
+              {row.probationRate !== null && (
+                <span className="font-normal text-stone-500"> × {formatVnd(row.probationRate)}</span>
+              )}
+            </dd>
+          </div>
+        )}
         <div>
           <dt className="text-stone-500">Ca sáng</dt>
           <dd className="font-medium">
