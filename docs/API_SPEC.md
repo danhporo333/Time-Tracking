@@ -79,6 +79,8 @@ Mã có dạng `[FEATURE]_[SỐ]`.
 | `STAFF_001` | Tên đăng nhập đã tồn tại |
 | `STAFF_002` | Không tìm thấy nhân viên |
 | `STAFF_003` | Không thể khóa tài khoản chủ quán |
+| `STAFF_004` | Nhân viên đã là chính thức (bấm lên chính thức lần nữa) |
+| `STAFF_005` | Chỉ đưa lại về thử việc được với nhân viên đã bấm lên chính thức |
 | `SHIFT_001` | Giờ hoặc mức mặc định không hợp lệ |
 | `RATE_001` | Mức lương phải là số nguyên dương (áp dụng cả lương mặc định của nhân viên) |
 | `RATE_002` | Chưa có mức lương của tháng này, cần chép từ tháng trước |
@@ -109,10 +111,12 @@ Cột Auth: `Owner` chỉ chủ quán, `User` mọi người đã đăng nhập,
 | Hàm | Loại | Mô tả | Auth |
 | --- | --- | --- | --- |
 | `listStaff` | Đọc | Danh sách nhân viên, lọc theo `is_active` | Owner |
-| `createStaff` | Action | Tạo tài khoản nhân viên, có thể kèm lương mặc định mọi ca (`defaultRate`, tùy chọn) | Owner |
+| `createStaff` | Action | Tạo tài khoản nhân viên, có thể kèm lương mặc định mọi ca (`defaultRate`, tùy chọn) và ô thử việc (`isProbation`, `on` là thử việc) | Owner |
 | `updateStaff` | Action | Sửa họ tên và lương mặc định mọi ca (không đổi các tháng đã có) | Owner |
 | `resetPassword` | Action | Đặt lại mật khẩu cho nhân viên | Owner |
 | `setStaffActive` | Action | Cho nghỉ việc hoặc kích hoạt lại | Owner |
+| `promoteStaff` | Action | Lên chính thức từ hôm nay (giờ Việt Nam). Vào: `id`. Lỗi: `STAFF_002`, `STAFF_004` | Owner |
+| `revertProbation` | Action | Đưa lại về thử việc khi bấm nhầm. Vào: `id`. Lỗi: `STAFF_002`, `STAFF_005` | Owner |
 
 ### shifts
 
@@ -128,6 +132,8 @@ Cột Auth: `Owner` chỉ chủ quán, `User` mọi người đã đăng nhập,
 | `getMonthlyRates` | Đọc | Mức lương mọi nhân viên của một tháng | Owner |
 | `ensureMonthRates` | Action | Nếu tháng chưa có thì chép từ tháng trước (hoặc mức mặc định) | Owner |
 | `saveMonthlyRates` | Action | Lưu mức sáng và chiều của một số nhân viên trong tháng | Owner |
+| `getProbationRate` | Đọc | Mức thử việc của tháng, `null` nếu tháng chưa tạo mức | Owner |
+| `saveProbationRate` | Action | Lưu mức thử việc của tháng. Vào: `month`, `probationRate`. Lỗi: `RATE_001`, `RATE_002`, `COMMON_002` | Owner |
 
 ### attendance
 
@@ -206,6 +212,8 @@ Quy tắc, theo thứ tự cho từng nhân viên đang hoạt động chưa có
 2. Không có, mà nhân viên có `users.default_rate` thì dùng mức đó cho cả hai ca.
 3. Không có cả hai thì lấy `default_rate` của từng ca trong bảng `shifts`.
 
+Cùng lúc tạo mức thử việc của tháng (`month_settings`) nếu chưa có: chép tháng trước, không có thì 22.000.
+
 Không ghi đè dòng đã có. Chạy lại nhiều lần cho cùng kết quả.
 
 ### `getMonthlyPayroll`
@@ -223,6 +231,9 @@ Ra:
     "afternoonHours": 10,
     "morningRate": 26000,
     "afternoonRate": 28000,
+    "isProbation": false,
+    "probationHours": 0,
+    "probationRate": 22000,
     "shiftPay": 644000,
     "bonus": 50000,
     "penalty": 20000,
@@ -235,11 +246,13 @@ Ra:
 Công thức (chi tiết ở `DATABASE..md`):
 
 ```
-shiftPay = round(morningHours × morningRate + afternoonHours × afternoonRate)
+shiftPay = round(morningHours × morningRate + afternoonHours × afternoonRate + probationHours × probationRate)
 netPay   = shiftPay + bonus − penalty − meal
 ```
 
-Lỗi có thể gặp: `RATE_002` nếu nhân viên có chấm công nhưng chưa có mức của tháng.
+`morningHours`, `afternoonHours` chỉ là giờ chính thức. `probationHours` là giờ thử việc gộp hai ca. Giờ ngày lễ được cộng thêm một lần cho cả ba loại (xem `DATABASE..md`).
+
+Lỗi có thể gặp: `RATE_002` nếu nhân viên có giờ chính thức nhưng chưa có mức của tháng, hoặc có giờ thử việc mà tháng chưa có mức thử việc.
 
 ### `getMyPayroll`
 

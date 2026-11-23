@@ -40,6 +40,11 @@ Nếu các file lệch nhau: `ARCHITECTURE.md` quyết định cấu trúc thư 
 - Ca chiều tính vào **ngày bắt đầu ca**, kể cả khi kết thúc lúc 2h sáng ngày hôm sau. Ví dụ ca chiều 31/10 tính vào lương tháng 10.
 - Ngày nghỉ được đánh dấu **Off**. Ngày Off không được tính lương.
 - **Ngày lễ:** chủ quán tích ô "Ngày lễ" ở trang Chấm công và ghi tên lễ. Khi đó lương ca của mọi người làm ngày đó được **nhân đôi**. Ngày được tính theo ngày bắt đầu ca, nên ca chiều 01/05 kết thúc 02/05 vẫn nhân đôi. Chỉ lương ca được nhân đôi, thưởng, phạt và ăn uống không đổi. Ngày Off không được tính lương nên không liên quan.
+- **Thử việc:** nhân viên thử việc được tính **mức thử việc** cho mọi giờ làm, cả ca sáng lẫn ca chiều (mặc định 22.000đ/giờ). Mức này dùng chung cả quán, chốt theo tháng như mức lương (tự chép từ tháng trước, chủ quán sửa ở màn hình Mức lương). Khi tạo nhân viên, ô "Thử việc" được tích sẵn.
+  - Chủ quán bấm **"Lên chính thức"** ở màn hình Nhân viên. Từ **ngày bấm** (giờ Việt Nam) trở đi, giờ làm tính theo mức ca sáng, ca chiều của tháng như mọi người. Giờ trước ngày bấm vẫn tính mức thử việc, nên một tháng có thể có cả hai phần.
+  - Mức chính thức là dòng mức lương của tháng, tạo như mọi nhân viên (tháng trước, rồi lương mặc định, rồi mức mặc định ca).
+  - Ngày lễ ×2, thưởng, phạt, ăn uống áp dụng cho nhân viên thử việc như mọi người.
+  - Bấm nhầm thì "Đưa lại về thử việc" (chỉ với người đã bấm lên chính thức trên hệ thống): mọi giờ làm lại tính mức thử việc.
 
 ## 3. Công thức tính lương
 
@@ -48,7 +53,8 @@ Với mỗi nhân viên, trong một tháng:
 ```
 Lương ca sáng   = tổng giờ ca sáng   × mức ca sáng của tháng
 Lương ca chiều  = tổng giờ ca chiều  × mức ca chiều của tháng
-Tổng lương ca   = Lương ca sáng + Lương ca chiều
+Lương thử việc  = tổng giờ thử việc (cả hai ca) × mức thử việc của tháng
+Tổng lương ca   = Lương ca sáng + Lương ca chiều + Lương thử việc
 Thực lãnh       = Tổng lương ca + Tổng thưởng − Tổng phạt − Tổng tiền ăn uống
 ```
 
@@ -76,8 +82,10 @@ Quản lý bằng Prisma. Schema đầy đủ nằm ở `prisma/schema.prisma`. 
 
 - **users**: tài khoản. Cột: `id`, `username` (duy nhất), `password_hash`, `full_name`, `role` (OWNER/STAFF), `is_active`, `default_rate` (có thể trống), `created_at`.
   - `is_active = false` khi nhân viên nghỉ việc. Lịch sử lương vẫn giữ.
+  - `is_probation`, `official_from`: thử việc và ngày lên chính thức (xem mục 2).
 - **shifts**: hai ca và mức mặc định. Cột: `id`, `code` (MORNING/AFTERNOON), `name`, `start_time`, `end_time`, `default_hours`, `default_rate`.
 - **monthly_rates**: mức lương từng người từng tháng. Cột: `id`, `user_id`, `month` (dạng `2026-11`), `morning_rate`, `afternoon_rate`. Duy nhất theo cặp `(user_id, month)`.
+- **month_settings**: mức thử việc của từng tháng. Cột: `month` (khóa chính), `probation_rate`.
 - Ngày Off: MySQL không chặn hai dòng Off trùng ngày vì `shift_id` trống. Ứng dụng phải tự kiểm tra, mỗi người tối đa một dòng Off mỗi ngày.
 - Một ngày không được vừa Off vừa có ca.
 - Khi sang tháng mới, mức của nhân viên lấy theo thứ tự: (1) dòng tháng trước, (2) `users.default_rate` của nhân viên nếu có (dùng cho cả hai ca), (3) mức mặc định của ca (`shifts.default_rate`).
@@ -100,8 +108,8 @@ Quản lý bằng Prisma. Schema đầy đủ nằm ở `prisma/schema.prisma`. 
 ## 7. Màn hình
 
 **Chủ quán** (`/admin`):
-1. Danh sách nhân viên: tạo tài khoản (kèm lương mặc định mọi ca, tùy chọn), sửa tên và lương mặc định, đặt lại mật khẩu, cho nghỉ việc.
-2. Mức lương theo tháng: chọn tháng, sửa mức ca sáng và ca chiều của từng người.
+1. Danh sách nhân viên: tạo tài khoản (kèm lương mặc định mọi ca, tùy chọn, và ô Thử việc), sửa tên và lương mặc định, lên chính thức, đặt lại mật khẩu, cho nghỉ việc.
+2. Mức lương theo tháng: chọn tháng, sửa mức thử việc của tháng và mức ca sáng, ca chiều của từng người.
 3. Chấm công theo ngày: chọn ngày, tích ca sáng và/hoặc ca chiều cho từng người. Ô giờ tự điền giờ mặc định, chủ quán sửa được. Hoặc tích Off.
 4. Thưởng phạt: thêm, sửa, xóa khoản thưởng hoặc phạt kèm lý do. Số tiền phạt và lý do do chủ quán tự nhập. Khoản phạt có thể gắn loại lỗi tự đặt.
 5. Bảng lương tháng: tổng giờ, thưởng, phạt và thực lãnh của mọi người. Bấm để xem chi tiết từng ngày.
@@ -141,6 +149,7 @@ Thiết kế ưu tiên điện thoại: một cột, nút lớn, không cuộn n
 - Chủ quán: nhân viên (`/admin/staff`), cài đặt ca (`/admin/shifts`), mức lương theo tháng (`/admin/rates`), chấm công (`/admin/attendance`), thưởng phạt kèm loại lỗi tự đặt (`/admin/adjustments`), bảng lương (`/admin/payroll`), thống kê ngày nghỉ, lỗi, phạt (`/admin/stats`).
 - Nhân viên: Lương của tôi (`/me`).
 - Thống kê và loại lỗi được thêm theo yêu cầu bổ sung của khách hàng.
+- Lương thử việc (mức thử việc theo tháng, nút lên chính thức) được thêm theo yêu cầu bổ sung. Cần chạy `prisma db push` để thêm cột và bảng mới.
 
 Chưa làm:
 - Thử tay toàn bộ luồng trên trình duyệt.

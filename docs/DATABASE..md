@@ -8,6 +8,7 @@ Cơ sở dữ liệu MySQL, quản lý bằng Prisma. Schema đầy đủ nằm 
 users 1 ──── n monthly_rates
 users 1 ──── n work_entries  n ──── 1 shifts
 users 1 ──── n adjustments
+month_settings (một dòng mỗi tháng, không có khóa ngoại)
 ```
 
 ## Bảng `users`
@@ -23,10 +24,13 @@ Tài khoản chủ quán và nhân viên.
 | role | ENUM(OWNER, STAFF) | mặc định STAFF | OWNER là chủ quán |
 | is_active | BOOLEAN | mặc định true | false khi nhân viên nghỉ việc. Không xóa để giữ lịch sử lương |
 | default_rate | INT | có thể trống | Lương mặc định mọi ca, đồng/giờ. Ví dụ 27000 thì cả hai ca đều 27.000đ. Trống thì dùng mức mặc định của từng ca |
+| is_probation | BOOLEAN | mặc định false | true khi đang thử việc: mọi giờ làm tính mức thử việc của tháng |
+| official_from | DATE | có thể trống | Ngày lên chính thức (ngày chủ quán bấm, giờ Việt Nam). Giờ của ngày trước đó vẫn tính mức thử việc |
 | created_at | DATETIME | mặc định hiện tại | |
 
 Quy tắc:
 - Chủ quán tạo tài khoản nhân viên. Không có đăng ký công khai.
+- Thử việc: `is_probation = true` thì mọi giờ là giờ thử việc. `is_probation = false` và có `official_from` thì giờ có `work_date < official_from` là giờ thử việc. Nhân viên cũ (`false`, trống) không có giờ thử việc.
 - Tài khoản có `is_active = false` không đăng nhập được.
 
 ## Bảng `shifts`
@@ -72,6 +76,19 @@ Quy tắc nghiệp vụ:
 - Khi sang tháng mới, hệ thống **chép** dòng của tháng trước sang tháng mới. Chủ quán chỉ sửa người được tăng lương.
 - Nếu nhân viên chưa có dòng của tháng trước, lấy theo thứ tự: `users.default_rate` của nhân viên (nếu có, dùng cho cả `morning_rate` và `afternoon_rate`), rồi mới đến mức mặc định của từng ca (`shifts.default_rate`).
 - Đổi `users.default_rate` không làm đổi các dòng `monthly_rates` đã có. Muốn đổi một tháng thì sửa trực tiếp ở màn hình Mức lương.
+
+## Bảng `month_settings`
+
+Mức lương thử việc của từng tháng, dùng chung cả quán, cho cả ca sáng và ca chiều.
+
+| Cột | Kiểu | Ràng buộc | Ghi chú |
+| --- | --- | --- | --- |
+| month | CHAR(7) | khóa chính | Dạng "YYYY-MM" |
+| probation_rate | INT | bắt buộc | Đồng/giờ thử việc của tháng này |
+
+Quy tắc nghiệp vụ:
+- Tạo cùng lúc với `monthly_rates` (`ensureMonthRates`): chép từ tháng trước, không có thì 22.000. Không ghi đè dòng đã có.
+- Chốt theo tháng để sửa mức thử việc không làm đổi lương các tháng đã qua.
 
 ## Bảng `work_entries`
 
@@ -141,10 +158,15 @@ giờ_chiều  = SUM(hours) của work_entries có shift_id = AFTERNOON, is_off 
 giờ_lễ_sáng  = phần giờ sáng ở trên có work_date nằm trong holiday_days
 giờ_lễ_chiều = phần giờ chiều ở trên có work_date nằm trong holiday_days
 
+Giờ thử việc (xem bảng users) được tách ra khỏi giờ_sáng, giờ_chiều và gộp hai ca:
+giờ_thử_việc    = phần giờ sáng và chiều có work_date trước official_from (hoặc mọi giờ nếu is_probation)
+giờ_lễ_thử_việc = phần giờ_thử_việc rơi vào holiday_days
+lương_thử_việc  = (giờ_thử_việc + giờ_lễ_thử_việc) × month_settings.probation_rate
+
 lương_sáng  = (giờ_sáng  + giờ_lễ_sáng)  × monthly_rates.morning_rate
 lương_chiều = (giờ_chiều + giờ_lễ_chiều) × monthly_rates.afternoon_rate
 (giờ ngày lễ được cộng thêm một lần, nên tổng là ×2. Thưởng, phạt, ăn uống không nhân đôi)
-tổng_ca     = lương_sáng + lương_chiều
+tổng_ca     = lương_sáng + lương_chiều + lương_thử_việc
 
 thưởng = SUM(amount) của adjustments type = BONUS, date trong tháng M
 phạt   = SUM(amount) của adjustments type = PENALTY, date trong tháng M
@@ -231,7 +253,7 @@ Ghép kết quả ở `payroll/service.ts`: với mỗi nhân viên, lấy giờ
 
 ## Tóm tắt quy tắc
 
-- Mức lương đổi theo tháng, không đổi giữa tháng.
+- Mức lương đổi theo tháng, không đổi giữa tháng. Riêng nhân viên lên chính thức giữa tháng thì giờ trước ngày lên tính mức thử việc của tháng.
 - Ca chiều tính vào ngày bắt đầu ca, kể cả khi kết thúc sau nửa đêm.
 - Tối đa hai dòng ca mỗi người mỗi ngày, và không có ngày vừa Off vừa có ca.
 - Thưởng phạt tính vào tháng của ngày ghi nhận.
