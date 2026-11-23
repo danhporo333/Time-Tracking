@@ -107,3 +107,13 @@ export function findOffEntriesInMonth(month: string) {
     orderBy: { workDate: "asc" },
   });
 }
+
+// Các ca (không Off) của những người cho trước trong tháng, để tách giờ thử việc.
+export function findShiftEntriesOfUsersInMonth(userIds: number[], month: string) {
+  if (userIds.length === 0) return Promise.resolve([]);
+  const { start, end } = monthRange(month);
+  return prisma.workEntry.findMany({
+    where: { isOff: false, userId: { in: userIds }, workDate: { gte: start, lt: end }, shiftId: { not: null } },
+    select: { userId: true, workDate: true, hours: true, shift: { select: { code: true } } },
+  });
+}

@@ -48,7 +48,7 @@ describe("getMonthHours tách giờ ngày lễ", () => {
     const r = await getMonthHours("2026-11");
 
     expect(r).toEqual([
-      { userId: 3, morningHours: 17, afternoonHours: 0, morningHolidayHours: 8.5, afternoonHolidayHours: 0 },
+      { userId: 3, morningHours: 17, afternoonHours: 0, morningHolidayHours: 8.5, afternoonHolidayHours: 0, probationHours: 0, probationHolidayHours: 0 },
     ]);
     expect(queries.sumHoursByUserAndShiftOnDates).toHaveBeenCalledWith([new Date("2026-11-02T00:00:00.000Z")], undefined);
   });
@@ -58,7 +58,7 @@ describe("getMonthHours tách giờ ngày lễ", () => {
       { userId: 4, shiftId: 2, _sum: { hours: d(10) } },
     ] as never);
     expect(await getMonthHours("2026-11")).toEqual([
-      { userId: 4, morningHours: 0, afternoonHours: 10, morningHolidayHours: 0, afternoonHolidayHours: 0 },
+      { userId: 4, morningHours: 0, afternoonHours: 10, morningHolidayHours: 0, afternoonHolidayHours: 0, probationHours: 0, probationHolidayHours: 0 },
     ]);
   });
 });

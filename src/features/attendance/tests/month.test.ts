@@ -40,8 +40,8 @@ describe("getMonthHours", () => {
     const r = await getMonthHours("2026-11");
 
     expect(r).toEqual([
-      { userId: 3, morningHours: 22.5, afternoonHours: 10, morningHolidayHours: 0, afternoonHolidayHours: 0 },
-      { userId: 4, morningHours: 8.5, afternoonHours: 0, morningHolidayHours: 0, afternoonHolidayHours: 0 },
+      { userId: 3, morningHours: 22.5, afternoonHours: 10, morningHolidayHours: 0, afternoonHolidayHours: 0, probationHours: 0, probationHolidayHours: 0 },
+      { userId: 4, morningHours: 8.5, afternoonHours: 0, morningHolidayHours: 0, afternoonHolidayHours: 0, probationHours: 0, probationHolidayHours: 0 },
     ]);
   });
 
@@ -51,7 +51,7 @@ describe("getMonthHours", () => {
       { userId: 4, shiftId: 1, _sum: { hours: null } },
     ] as never);
 
-    expect(await getMonthHours("2026-11")).toEqual([{ userId: 4, morningHours: 0, afternoonHours: 0, morningHolidayHours: 0, afternoonHolidayHours: 0 }]);
+    expect(await getMonthHours("2026-11")).toEqual([{ userId: 4, morningHours: 0, afternoonHours: 0, morningHolidayHours: 0, afternoonHolidayHours: 0, probationHours: 0, probationHolidayHours: 0 }]);
   });
 
   it("truyền userId xuống tầng dữ liệu", async () => {

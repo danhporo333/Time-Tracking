@@ -5,6 +5,7 @@ import {
   findHolidayByDate,
   findHolidaysInMonth,
   findOffEntriesInMonth,
+  findShiftEntriesOfUsersInMonth,
   findShifts,
   findStaffByIds,
   findUserEntriesInMonth,
@@ -15,7 +16,17 @@ import {
   type HolidayInput,
   type NewEntry,
 } from "./queries";
-import type { DayEntryInput, DayEntryRow, DayRecord, DayView, MonthHours, OffDays, ShiftEntry } from "./types";
+import type {
+  DayEntryInput,
+  DayEntryRow,
+  DayRecord,
+  DayView,
+  MonthHours,
+  OffDays,
+  ProbationCutoff,
+  ShiftEntry,
+} from "./types";
+import { applyProbationSplit } from "./utils";
 
 export async function getDayEntries(date: string): Promise<DayView> {
   const [staff, entries, shifts, holiday] = await Promise.all([
@@ -98,7 +109,12 @@ export async function saveDayEntriesFor(
 
 // Tổng giờ sáng, chiều của từng nhân viên trong tháng. Ca chiều tính theo ngày bắt đầu ca.
 // Giờ rơi vào ngày lễ được tách riêng (holiday...Hours) để payroll tính thêm một lần, thành ×2.
-export async function getMonthHours(month: string, userId?: number): Promise<MonthHours[]> {
+// probationCutoffs: mốc thử việc của từng người (xem ProbationCutoff). Không truyền thì không tách giờ thử việc.
+export async function getMonthHours(
+  month: string,
+  userId?: number,
+  probationCutoffs?: Map<number, ProbationCutoff>,
+): Promise<MonthHours[]> {
   const [sums, holidays, shifts] = await Promise.all([
     sumHoursByUserAndShift(month, userId),
     findHolidaysInMonth(month),
@@ -119,6 +135,8 @@ export async function getMonthHours(month: string, userId?: number): Promise<Mon
       afternoonHours: 0,
       morningHolidayHours: 0,
       afternoonHolidayHours: 0,
+      probationHours: 0,
+      probationHolidayHours: 0,
     };
     byUser.set(id, created);
     return created;
@@ -140,7 +158,20 @@ export async function getMonthHours(month: string, userId?: number): Promise<Mon
     if (code === "MORNING") entry.morningHolidayHours += hours;
     else entry.afternoonHolidayHours += hours;
   }
-  return [...byUser.values()];
+
+  const result = [...byUser.values()];
+  if (!probationCutoffs || probationCutoffs.size === 0) return result;
+
+  const probationIds = result.map((h) => h.userId).filter((id) => probationCutoffs.has(id));
+  const rows = await findShiftEntriesOfUsersInMonth(probationIds, month);
+  const entries = rows.flatMap((r) =>
+    r.shift ? [{ userId: r.userId, workDate: r.workDate, hours: Number(r.hours), shift: r.shift.code }] : [],
+  );
+  const holidayDates = new Set(holidays.map((h) => h.workDate.toISOString().slice(0, 10)));
+  return result.map((h) => {
+    const cutoff = probationCutoffs.get(h.userId);
+    return cutoff === undefined ? h : applyProbationSplit(h, cutoff, entries, holidayDates);
+  });
 }
 
 export async function getUserMonthDays(userId: number, month: string): Promise<DayRecord[]> {
