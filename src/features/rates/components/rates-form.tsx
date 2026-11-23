@@ -19,10 +19,22 @@ export function RatesForm({ month, rows }: RatesFormProps) {
       <input type="hidden" name="month" value={month} />
       {rows.map((row) => (
         <div key={row.userId} className="card flex flex-col gap-3">
-          <div>
-            <p className="font-semibold text-stone-900">{row.fullName}</p>
-            <p className="text-sm text-stone-500">{row.username}</p>
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <p className="font-semibold text-stone-900">{row.fullName}</p>
+              <p className="text-sm text-stone-500">{row.username}</p>
+            </div>
+            {row.isProbation && (
+              <span className="shrink-0 rounded-full bg-sky-100 px-2.5 py-1 text-xs font-medium text-sky-800">
+                Thử việc
+              </span>
+            )}
           </div>
+          {row.isProbation && (
+            <p className="text-sm text-stone-500">
+              Đang tính theo mức thử việc. Mức dưới đây dùng khi lên chính thức.
+            </p>
+          )}
           {row.morningRate === null || row.afternoonRate === null ? (
             <p className="text-sm text-amber-700">Chưa có mức lương của tháng này.</p>
           ) : (

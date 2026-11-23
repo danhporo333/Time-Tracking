@@ -3,8 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { requireOwner } from "@/lib/auth";
 import { fail, type ActionResult } from "@/lib/result";
-import { monthSchema, saveRatesSchema } from "./schemas";
-import { ensureMonthRatesFor, saveRatesFor } from "./service";
+import { monthSchema, saveProbationRateSchema, saveRatesSchema } from "./schemas";
+import { ensureMonthRatesFor, saveProbationRateFor, saveRatesFor } from "./service";
 
 function field(formData: FormData, name: string) {
   const value = formData.get(name);
@@ -49,6 +49,25 @@ export async function saveMonthlyRates(
   }
 
   const result = await saveRatesFor(parsed.data.month, parsed.data.entries);
+  if (result.success) revalidatePath("/admin/rates");
+  return result;
+}
+
+export async function saveProbationRate(
+  _prev: ActionResult | undefined,
+  formData: FormData,
+): Promise<ActionResult> {
+  await requireOwner();
+  const parsed = saveProbationRateSchema.safeParse({
+    month: field(formData, "month"),
+    probationRate: field(formData, "probationRate"),
+  });
+  if (!parsed.success) {
+    const rateIssue = parsed.error.issues.find((i) => i.path[0] === "probationRate");
+    if (rateIssue) return fail("RATE_001", rateIssue.message, parsed.error.flatten());
+    return fail("COMMON_002", "Tháng sai định dạng");
+  }
+  const result = await saveProbationRateFor(parsed.data.month, parsed.data.probationRate);
   if (result.success) revalidatePath("/admin/rates");
   return result;
 }

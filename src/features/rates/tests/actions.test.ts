@@ -5,10 +5,11 @@ vi.mock("@/lib/auth", () => ({ requireOwner: vi.fn() }));
 vi.mock("../service", () => ({
   ensureMonthRatesFor: vi.fn(),
   saveRatesFor: vi.fn(),
+  saveProbationRateFor: vi.fn(),
 }));
 
 import { requireOwner } from "@/lib/auth";
-import { ensureMonthRates, saveMonthlyRates } from "../actions";
+import { ensureMonthRates, saveMonthlyRates, saveProbationRate } from "../actions";
 import * as service from "../service";
 
 function form(values: [string, string][]) {
@@ -61,5 +62,35 @@ describe("validate", () => {
       { userId: 1, morningRate: 25000, afternoonRate: 27000 },
       { userId: 2, morningRate: 24000, afternoonRate: 26000 },
     ]);
+  });
+});
+
+describe("saveProbationRate", () => {
+  beforeEach(() => {
+    vi.mocked(requireOwner).mockResolvedValue({} as never);
+  });
+
+  it("người không phải chủ quán bị chặn", async () => {
+    vi.mocked(requireOwner).mockRejectedValue(new Error("NEXT_REDIRECT"));
+    await expect(saveProbationRate(undefined, form([["month", "2026-11"], ["probationRate", "22000"]]))).rejects.toThrow("NEXT_REDIRECT");
+    expect(service.saveProbationRateFor).not.toHaveBeenCalled();
+  });
+
+  it.each(["0", "-1", "abc", "22.5", ""])("mức %s không hợp lệ trả RATE_001", async (v) => {
+    const r = await saveProbationRate(undefined, form([["month", "2026-11"], ["probationRate", v]]));
+    expect(r.success === false && r.error.code).toBe("RATE_001");
+    expect(service.saveProbationRateFor).not.toHaveBeenCalled();
+  });
+
+  it("tháng sai định dạng trả COMMON_002", async () => {
+    const r = await saveProbationRate(undefined, form([["month", "2026-13"], ["probationRate", "22000"]]));
+    expect(r.success === false && r.error.code).toBe("COMMON_002");
+  });
+
+  it("hợp lệ thì gọi service với số", async () => {
+    vi.mocked(service.saveProbationRateFor).mockResolvedValue({ success: true, data: { probationRate: 23000 } });
+    const r = await saveProbationRate(undefined, form([["month", "2026-11"], ["probationRate", "23000"]]));
+    expect(r.success).toBe(true);
+    expect(service.saveProbationRateFor).toHaveBeenCalledWith("2026-11", 23000);
   });
 });

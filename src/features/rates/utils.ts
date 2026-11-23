@@ -14,3 +14,10 @@ export function resolveInitialRates({ previous, userDefaultRate, shiftDefaults }
   }
   return { morningRate: shiftDefaults.morningRate, afternoonRate: shiftDefaults.afternoonRate };
 }
+
+// Mức thử việc khi chưa có tháng nào để chép (đ/giờ, cả hai ca).
+export const PROBATION_DEFAULT_RATE = 22000;
+
+export function resolveProbationRate(previous: number | null): number {
+  return previous ?? PROBATION_DEFAULT_RATE;
+}

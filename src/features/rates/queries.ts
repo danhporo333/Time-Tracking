@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 export function findActiveStaff() {
   return prisma.user.findMany({
     where: { role: "STAFF", isActive: true },
-    select: { id: true, username: true, fullName: true, defaultRate: true },
+    select: { id: true, username: true, fullName: true, defaultRate: true, isProbation: true },
     orderBy: { fullName: "asc" },
   });
 }
@@ -40,4 +40,17 @@ export function updateRates(
       }),
     ),
   );
+}
+
+export function findMonthSetting(month: string) {
+  return prisma.monthSetting.findUnique({ where: { month }, select: { month: true, probationRate: true } });
+}
+
+// skipDuplicates: không ghi đè mức thử việc đã có của tháng.
+export function insertMonthSetting(month: string, probationRate: number) {
+  return prisma.monthSetting.createMany({ data: [{ month, probationRate }], skipDuplicates: true });
+}
+
+export function updateMonthSetting(month: string, probationRate: number) {
+  return prisma.monthSetting.update({ where: { month }, data: { probationRate } });
 }

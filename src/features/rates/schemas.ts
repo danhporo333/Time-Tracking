@@ -23,3 +23,8 @@ export const saveRatesSchema = z.object({
   month: monthSchema,
   entries: z.array(rateEntrySchema).min(1, "Không có mức lương nào để lưu"),
 });
+
+export const saveProbationRateSchema = z.object({
+  month: monthSchema,
+  probationRate: rateValueSchema,
+});

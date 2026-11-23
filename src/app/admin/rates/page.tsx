@@ -1,5 +1,12 @@
 import { requireOwner } from "@/lib/auth";
-import { EnsureRatesForm, RatesForm, autoEnsureMonthRates, getMonthlyRates } from "@/features/rates";
+import {
+  EnsureRatesForm,
+  ProbationRateForm,
+  RatesForm,
+  autoEnsureMonthRates,
+  getMonthlyRates,
+  getProbationRate,
+} from "@/features/rates";
 import { MonthPicker } from "@/shared/components/month-picker";
 import { currentMonth, formatMonthLabel, isValidMonth, previousMonth } from "@/shared/utils/month";
 
@@ -8,7 +15,7 @@ export default async function AdminRatesPage({ searchParams }: PageProps<"/admin
   const { month: monthParam } = await searchParams;
   const month = isValidMonth(monthParam) ? monthParam : currentMonth();
   await autoEnsureMonthRates(month);
-  const rows = await getMonthlyRates(month);
+  const [rows, probationRate] = await Promise.all([getMonthlyRates(month), getProbationRate(month)]);
 
   const missing = rows.filter((r) => r.morningRate === null).length;
   const noStaff = rows.length === 0;
@@ -26,17 +33,20 @@ export default async function AdminRatesPage({ searchParams }: PageProps<"/admin
         </div>
       ) : (
         <>
-          {missing > 0 && (
+          {(missing > 0 || probationRate === null) && (
             <EnsureRatesForm
               month={month}
               message={
                 missing === rows.length
                   ? `${formatMonthLabel(month)} chưa có mức lương. Hệ thống sẽ chép từ ${formatMonthLabel(previousMonth(month)).toLowerCase()}, người chưa có thì dùng lương mặc định của nhân viên hoặc của ca.`
-                  : `${missing} nhân viên chưa có mức lương của tháng này.`
+                  : missing > 0
+                    ? `${missing} nhân viên chưa có mức lương của tháng này.`
+                    : "Tháng này chưa có mức thử việc."
               }
               buttonText={missing === rows.length ? "Tạo mức lương tháng này" : "Tạo mức còn thiếu"}
             />
           )}
+          <ProbationRateForm key={`probation-${month}`} month={month} probationRate={probationRate} />
           <RatesForm key={month} month={month} rows={rows} />
         </>
       )}

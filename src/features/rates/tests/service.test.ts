@@ -3,6 +3,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../queries", () => ({
   findActiveStaff: vi.fn(),
+  findMonthSetting: vi.fn(),
+  insertMonthSetting: vi.fn(),
+  updateMonthSetting: vi.fn(),
   findRatesByMonth: vi.fn(),
   findShiftDefaultRates: vi.fn(),
   insertRates: vi.fn(),
@@ -10,13 +13,21 @@ vi.mock("../queries", () => ({
 }));
 
 import * as queries from "../queries";
-import { autoEnsureMonthRates, ensureMonthRatesFor, getMonthlyRates, saveRatesFor } from "../service";
+import {
+  autoEnsureMonthRates,
+  ensureMonthRatesFor,
+  getMonthlyRates,
+  getProbationRate,
+  saveProbationRateFor,
+  saveRatesFor,
+} from "../service";
 
 const staff = (id: number, defaultRate: number | null = null) => ({
   id,
   username: `u${id}`,
   fullName: `NV ${id}`,
   defaultRate,
+  isProbation: false,
 });
 
 function mockMonths(byMonth: Record<string, { userId: number; morningRate: number; afternoonRate: number }[]>) {
@@ -27,6 +38,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(queries.findShiftDefaultRates).mockResolvedValue({ morning: 24000, afternoon: 26000 });
   vi.mocked(queries.insertRates).mockImplementation(((rows: unknown[]) => Promise.resolve({ count: rows.length })) as never);
+  vi.mocked(queries.findMonthSetting).mockResolvedValue(null);
+  vi.mocked(queries.insertMonthSetting).mockResolvedValue({ count: 1 });
 });
 
 describe("ensureMonthRatesFor", () => {
@@ -162,5 +175,50 @@ describe("autoEnsureMonthRates", () => {
 
     expect((await autoEnsureMonthRates("2026-11", lateOct)).created).toBe(1);
     expect(await autoEnsureMonthRates("2026-10", lateOct)).toEqual({ created: 0 });
+  });
+});
+
+describe("mức thử việc theo tháng", () => {
+  function mockSettings(byMonth: Record<string, number>) {
+    vi.mocked(queries.findMonthSetting).mockImplementation(((m: string) =>
+      Promise.resolve(byMonth[m] === undefined ? null : { month: m, probationRate: byMonth[m] })) as never);
+  }
+  beforeEach(() => {
+    vi.mocked(queries.findActiveStaff).mockResolvedValue([]);
+    mockMonths({});
+  });
+
+  it("tháng chưa có và không có tháng trước: tạo mức mặc định 22.000", async () => {
+    await ensureMonthRatesFor("2026-11");
+    expect(queries.insertMonthSetting).toHaveBeenCalledWith("2026-11", 22000);
+  });
+
+  it("chép mức thử việc từ tháng trước", async () => {
+    mockSettings({ "2026-10": 23000 });
+    await ensureMonthRatesFor("2026-11");
+    expect(queries.insertMonthSetting).toHaveBeenCalledWith("2026-11", 23000);
+  });
+
+  it("tháng đã có mức thử việc thì không ghi đè", async () => {
+    mockSettings({ "2026-11": 25000, "2026-10": 23000 });
+    await ensureMonthRatesFor("2026-11");
+    expect(queries.insertMonthSetting).not.toHaveBeenCalled();
+  });
+
+  it("getProbationRate trả null khi tháng chưa có", async () => {
+    mockSettings({ "2026-11": 22000 });
+    expect(await getProbationRate("2026-11")).toBe(22000);
+    expect(await getProbationRate("2026-12")).toBeNull();
+  });
+
+  it("saveProbationRateFor: tháng chưa có trả RATE_002, có thì lưu", async () => {
+    mockSettings({ "2026-11": 22000 });
+    vi.mocked(queries.updateMonthSetting).mockResolvedValue({} as never);
+
+    const missing = await saveProbationRateFor("2026-12", 24000);
+    expect(missing.success === false && missing.error.code).toBe("RATE_002");
+
+    expect(await saveProbationRateFor("2026-11", 24000)).toEqual({ success: true, data: { probationRate: 24000 } });
+    expect(queries.updateMonthSetting).toHaveBeenCalledWith("2026-11", 24000);
   });
 });
