@@ -11,24 +11,24 @@ function text(formData: FormData, name: string) {
   return typeof value === "string" ? value : "";
 }
 
-function shiftFrom(formData: FormData, key: "morning" | "afternoon", id: string) {
-  if (formData.get(`${key}-${id}`) !== "on") return undefined;
-  return { hours: text(formData, `${key}Hours-${id}`), note: text(formData, `${key}Note-${id}`) };
+function shiftFrom(formData: FormData, shiftId: string, id: string) {
+  if (formData.get(`shift-${shiftId}-${id}`) !== "on") return [];
+  return [{ shiftId, hours: text(formData, `hours-${shiftId}-${id}`), note: text(formData, `note-${shiftId}-${id}`) }];
 }
-
 export async function saveDayEntries(
   _prev: ActionResult | undefined,
   formData: FormData,
 ): Promise<ActionResult> {
   await requireOwner();
 
-  // Mỗi nhân viên gửi: userId, off-<id>, morning-<id>, morningHours-<id>, morningNote-<id>, và tương tự cho ca chiều.
+  // Biểu mẫu gửi danh sách "shiftId" (các ca hiển thị). Mỗi nhân viên gửi: userId, off-<id>, và với mỗi ca:
+  // shift-<shiftId>-<id>, hours-<shiftId>-<id>, note-<shiftId>-<id>.
+  const shiftIds = formData.getAll("shiftId").filter((v): v is string => typeof v === "string");
   const userIds = formData.getAll("userId").filter((v): v is string => typeof v === "string");
   const entries = userIds.map((id) => ({
     userId: id,
     off: formData.get(`off-${id}`) === "on",
-    morning: shiftFrom(formData, "morning", id),
-    afternoon: shiftFrom(formData, "afternoon", id),
+    shifts: shiftIds.flatMap((shiftId) => shiftFrom(formData, shiftId, id)),
   }));
 
   // Ô "holiday" tích thì gửi kèm ghi chú "holidayNote" (tên ngày lễ), không tích thì không phải ngày lễ.

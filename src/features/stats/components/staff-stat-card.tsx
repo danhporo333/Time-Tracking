@@ -36,6 +36,17 @@ export function StaffStatCard({ stat, month }: StaffStatCardProps) {
         </div>
       </dl>
 
+      {stat.shifts.length > 0 && (
+        <dl className="flex flex-col gap-1 border-t border-stone-100 pt-3 text-sm">
+          {stat.shifts.map((shift) => (
+            <div key={shift.id} className="flex justify-between gap-3">
+              <dt className="text-stone-700">{shift.name}</dt>
+              <dd className="shrink-0 font-semibold">{shift.hours.toLocaleString("vi-VN")} giờ</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+
       {stat.offDates.length > 0 && (
         <div className="flex flex-col gap-1 border-t border-stone-100 pt-3 text-sm">
           <p className="text-stone-500">Các ngày nghỉ</p>

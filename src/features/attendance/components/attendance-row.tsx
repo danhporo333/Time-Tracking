@@ -1,43 +1,41 @@
 "use client";
 
 import { useState } from "react";
-import type { DayEntryRow } from "../types";
+import type { DayEntryRow, DayShift } from "../types";
 
 type AttendanceRowProps = {
   row: DayEntryRow;
-  defaultHours: { morning: number; afternoon: number };
+  shifts: DayShift[];
 };
-
-type ShiftKey = "morning" | "afternoon";
-
-const LABELS: Record<ShiftKey, string> = { morning: "Ca sáng", afternoon: "Ca chiều" };
 
 function chipClass(selected: boolean, tone: "shift" | "off") {
   const on = tone === "off" ? "border-stone-700 bg-stone-700 text-white" : "border-red-600 bg-red-600 text-white";
   const off = "border-stone-300 bg-white text-stone-700 hover:bg-stone-50";
-  return `flex h-11 flex-1 cursor-pointer items-center justify-center rounded-lg border text-sm font-semibold select-none ${selected ? on : off}`;
+  return `relative flex min-h-11 min-w-0 cursor-pointer items-center justify-center rounded-lg border px-3 py-2 text-center text-sm leading-5 font-semibold select-none focus-within:ring-2 focus-within:ring-red-500 focus-within:ring-offset-2 ${selected ? on : off}`;
 }
 
-export function AttendanceRow({ row, defaultHours }: AttendanceRowProps) {
+export function AttendanceRow({ row, shifts }: AttendanceRowProps) {
+  const availableShifts = shifts.filter((s) => s.isActive || row.shifts[s.id] !== undefined);
   const [off, setOff] = useState(row.off);
-  const [on, setOn] = useState({ morning: row.morning !== null, afternoon: row.afternoon !== null });
-  const [hours, setHours] = useState({
-    morning: String(row.morning?.hours ?? defaultHours.morning),
-    afternoon: String(row.afternoon?.hours ?? defaultHours.afternoon),
-  });
+  const [on, setOn] = useState<Record<number, boolean>>(
+    Object.fromEntries(shifts.map((s) => [s.id, row.shifts[s.id] !== undefined])),
+  );
+  const [hours, setHours] = useState<Record<number, string>>(
+    Object.fromEntries(shifts.map((s) => [s.id, String(row.shifts[s.id]?.hours ?? s.defaultHours)])),
+  );
   const id = row.userId;
 
-  function toggleShift(key: ShiftKey, checked: boolean) {
-    setOn((s) => ({ ...s, [key]: checked }));
+  function toggleShift(shift: DayShift, checked: boolean) {
+    setOn((s) => ({ ...s, [shift.id]: checked }));
     if (checked) {
       setOff(false);
-      setHours((h) => (h[key].trim() === "" ? { ...h, [key]: String(defaultHours[key]) } : h));
+      setHours((h) => ((h[shift.id] ?? "").trim() === "" ? { ...h, [shift.id]: String(shift.defaultHours) } : h));
     }
   }
 
   function toggleOff(checked: boolean) {
     setOff(checked);
-    if (checked) setOn({ morning: false, afternoon: false });
+    if (checked) setOn(Object.fromEntries(shifts.map((s) => [s.id, false])));
   }
 
   return (
@@ -47,17 +45,17 @@ export function AttendanceRow({ row, defaultHours }: AttendanceRowProps) {
         <p className="font-semibold text-stone-900">{row.fullName}</p>
         <p className="text-sm text-stone-500">{row.username}</p>
       </div>
-      <div className="flex gap-2">
-        {(["morning", "afternoon"] as const).map((key) => (
-          <label key={key} className={chipClass(on[key], "shift")}>
+      <div className="grid grid-cols-2 items-stretch gap-2 sm:grid-cols-3 lg:grid-cols-4">
+        {availableShifts.map((shift) => (
+          <label key={shift.id} className={chipClass(on[shift.id] ?? false, "shift")}>
             <input
               type="checkbox"
-              name={`${key}-${id}`}
-              checked={on[key]}
-              onChange={(e) => toggleShift(key, e.target.checked)}
+              name={`shift-${shift.id}-${id}`}
+              checked={on[shift.id] ?? false}
+              onChange={(e) => toggleShift(shift, e.target.checked)}
               className="sr-only"
             />
-            {LABELS[key]}
+            <span className="min-w-0 [overflow-wrap:anywhere]">{shift.name}{!shift.isActive && " (đã ẩn)"}</span>
           </label>
         ))}
         <label className={chipClass(off, "off")}>
@@ -71,31 +69,36 @@ export function AttendanceRow({ row, defaultHours }: AttendanceRowProps) {
           Off
         </label>
       </div>
-      {(["morning", "afternoon"] as const).map(
-        (key) =>
-          on[key] && (
-            <div key={key} className="grid grid-cols-[6rem_1fr] gap-3">
-              <label className="field-label">
-                {LABELS[key]} (giờ)
-                <input
-                  name={`${key}Hours-${id}`}
-                  inputMode="decimal"
-                  value={hours[key]}
-                  onChange={(e) => setHours((h) => ({ ...h, [key]: e.target.value }))}
-                  className="input"
-                />
-              </label>
-              <label className="field-label">
-                Ghi chú
-                <input
-                  name={`${key}Note-${id}`}
-                  maxLength={255}
-                  defaultValue={row[key]?.note ?? ""}
-                  placeholder="Ví dụ: về sớm lúc 13h"
-                  className="input"
-                />
-              </label>
-            </div>
+      {availableShifts.map(
+        (shift) =>
+          on[shift.id] && (
+            <fieldset key={shift.id} className="min-w-0 rounded-xl border border-stone-200 bg-stone-50 p-3">
+              <legend className="max-w-full px-1 text-sm font-semibold text-stone-800 [overflow-wrap:anywhere]">
+                {shift.name}{!shift.isActive && " (đã ẩn)"}
+              </legend>
+              <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-[7rem_minmax(0,1fr)]">
+                <label className="field-label min-w-0">
+                  Số giờ
+                  <input
+                    name={`hours-${shift.id}-${id}`}
+                    inputMode="decimal"
+                    value={hours[shift.id] ?? ""}
+                    onChange={(e) => setHours((h) => ({ ...h, [shift.id]: e.target.value }))}
+                    className="input"
+                  />
+                </label>
+                <label className="field-label min-w-0">
+                  Ghi chú
+                  <input
+                    name={`note-${shift.id}-${id}`}
+                    maxLength={255}
+                    defaultValue={row.shifts[shift.id]?.note ?? ""}
+                    placeholder="Ví dụ: về sớm lúc 13h"
+                    className="input"
+                  />
+                </label>
+              </div>
+            </fieldset>
           ),
       )}
     </div>

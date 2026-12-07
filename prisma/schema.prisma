@@ -12,11 +12,6 @@ enum Role {
   STAFF
 }
 
-enum ShiftCode {
-  MORNING
-  AFTERNOON
-}
-
 enum AdjustmentType {
   BONUS
   PENALTY
@@ -37,41 +32,50 @@ model User {
   officialFrom DateTime? @map("official_from") @db.Date
   createdAt    DateTime  @default(now()) @map("created_at")
 
-  monthlyRates MonthlyRate[]
+  shiftRates   ShiftRate[]
   workEntries  WorkEntry[]
   adjustments  Adjustment[]
 
   @@map("users")
 }
 
+// Ca làm. Hai ca gốc (MORNING, AFTERNOON) có isSystem = true, không xóa được.
+// isActive = false là ca đã ẩn (ngừng dùng): không chọn được khi chấm công, lịch sử vẫn giữ.
 model Shift {
-  id           Int       @id @default(autoincrement())
-  code         ShiftCode @unique
-  name         String    @db.VarChar(50)
-  startTime    String    @map("start_time") @db.VarChar(5)
-  endTime      String    @map("end_time") @db.VarChar(5)
-  defaultHours Decimal   @map("default_hours") @db.Decimal(4, 2)
-  defaultRate  Int       @map("default_rate")
+  id           Int     @id @default(autoincrement())
+  code         String  @unique @db.VarChar(30)
+  name         String  @db.VarChar(50)
+  startTime    String  @map("start_time") @db.VarChar(5)
+  endTime      String  @map("end_time") @db.VarChar(5)
+  defaultHours Decimal @map("default_hours") @db.Decimal(4, 2)
+  defaultRate  Int     @map("default_rate")
+  isSystem     Boolean @default(false) @map("is_system")
+  isActive     Boolean @default(true) @map("is_active")
+  sortOrder    Int     @default(0) @map("sort_order")
 
   workEntries WorkEntry[]
+  rates       ShiftRate[]
 
   @@map("shifts")
 }
 
-model MonthlyRate {
-  id            Int    @id @default(autoincrement())
-  userId        Int    @map("user_id")
-  month         String @db.Char(7)
-  morningRate   Int    @map("morning_rate")
-  afternoonRate Int    @map("afternoon_rate")
+// Mức lương (đ/giờ) của một nhân viên cho một ca trong một tháng.
+model ShiftRate {
+  id      Int    @id @default(autoincrement())
+  userId  Int    @map("user_id")
+  month   String @db.Char(7)
+  shiftId Int    @map("shift_id")
+  rate    Int
 
-  user User @relation(fields: [userId], references: [id])
+  user  User  @relation(fields: [userId], references: [id])
+  shift Shift @relation(fields: [shiftId], references: [id])
 
-  @@unique([userId, month])
-  @@map("monthly_rates")
+  @@unique([userId, month, shiftId])
+  @@index([month])
+  @@map("shift_rates")
 }
 
-// Mức lương thử việc của từng tháng (dùng chung cả quán, cả hai ca). Tự chép từ tháng trước, mặc định 22.000đ.
+// Mức lương thử việc của từng tháng (dùng chung mọi ca). Tự chép từ tháng trước, mặc định 22.000đ.
 model MonthSetting {
   month         String @id @db.Char(7)
   probationRate Int    @map("probation_rate")
@@ -89,7 +93,7 @@ model WorkEntry {
   note     String?  @db.VarChar(255)
 
   user  User   @relation(fields: [userId], references: [id])
-  shift Shift? @relation(fields: [shiftId], references: [id])
+  shift Shift? @relation(fields: [shiftId], references: [id], onDelete: Restrict)
 
   @@unique([userId, workDate, shiftId])
   @@index([workDate])

@@ -15,8 +15,9 @@ export const rateValueSchema = z
 
 export const rateEntrySchema = z.object({
   userId: z.coerce.number().int().positive(),
-  morningRate: rateValueSchema,
-  afternoonRate: rateValueSchema,
+  rates: z
+    .array(z.object({ shiftId: z.coerce.number().int().positive(), rate: rateValueSchema }))
+    .min(1, "Không có mức lương nào để lưu"),
 });
 
 export const saveRatesSchema = z.object({

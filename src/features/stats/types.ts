@@ -14,6 +14,7 @@ export type StaffStat = {
   penaltyCount: number;
   penaltyAmount: number;
   byCategory: CategoryStat[];
+  shifts: { id: number; name: string; hours: number }[];
 };
 
 export type MonthStats = {

@@ -53,6 +53,16 @@ export function updateStaffActive(id: number, isActive: boolean) {
   return prisma.user.update({ where: { id }, data: { isActive }, select: STAFF_SELECT });
 }
 
+// Xóa hẳn nhân viên cùng chấm công, thưởng phạt và mức lương tháng của họ.
+export function deleteStaffById(id: number) {
+  return prisma.$transaction([
+    prisma.workEntry.deleteMany({ where: { userId: id } }),
+    prisma.adjustment.deleteMany({ where: { userId: id } }),
+    prisma.shiftRate.deleteMany({ where: { userId: id } }),
+    prisma.user.delete({ where: { id }, select: STAFF_SELECT }),
+  ]);
+}
+
 // officialFrom = null nghĩa là đưa lại về thử việc từ đầu.
 export function updateStaffProbation(id: number, data: { isProbation: boolean; officialFrom: Date | null }) {
   return prisma.user.update({ where: { id }, data, select: STAFF_SELECT });

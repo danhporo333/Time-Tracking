@@ -5,13 +5,16 @@ export type DayEntryRow = {
   fullName: string;
   username: string;
   off: boolean;
-  morning: ShiftEntry | null;
-  afternoon: ShiftEntry | null;
+  // Ca đã chấm trong ngày, theo mã ca (shiftId)
+  shifts: Record<number, ShiftEntry>;
 };
+
+export type DayShift = { id: number; name: string; defaultHours: number; isActive: boolean };
 
 export type DayView = {
   date: string;
-  defaultHours: { morning: number; afternoon: number };
+  // Các ca có thể chấm: ca đang dùng, và ca đã ẩn nhưng ngày này đã có người chấm
+  shifts: DayShift[];
   // Tên ngày lễ nếu ngày này được đánh dấu lễ (lương ca nhân đôi), null nếu không
   holiday: string | null;
   rows: DayEntryRow[];
@@ -22,20 +25,17 @@ export type ShiftInput = { hours: number; note?: string };
 export type DayEntryInput = {
   userId: number;
   off: boolean;
-  morning?: ShiftInput;
-  afternoon?: ShiftInput;
+  shifts: ({ shiftId: number } & ShiftInput)[];
 };
 
-// Tổng giờ của một nhân viên trong tháng, không tính ngày Off.
-// holidayHours là phần giờ rơi vào ngày lễ (đã nằm trong morningHours/afternoonHours), để tính thêm một lần.
-// Giờ thử việc (probationHours, gộp hai ca) KHÔNG nằm trong morningHours/afternoonHours.
+// Tổng giờ của một nhân viên trong tháng, không tính ngày Off. Khóa của các Record là mã ca (shiftId).
+// shiftHolidayHours là phần giờ rơi vào ngày lễ (đã nằm trong shiftHours), để tính thêm một lần.
+// Giờ thử việc (probationHours, gộp mọi ca) KHÔNG nằm trong shiftHours.
 // probationHolidayHours là phần giờ thử việc rơi vào ngày lễ (đã nằm trong probationHours).
 export type MonthHours = {
   userId: number;
-  morningHours: number;
-  afternoonHours: number;
-  morningHolidayHours: number;
-  afternoonHolidayHours: number;
+  shiftHours: Record<number, number>;
+  shiftHolidayHours: Record<number, number>;
   probationHours: number;
   probationHolidayHours: number;
 };
@@ -48,7 +48,8 @@ export type ProbationCutoff = "all" | string;
 export type DayRecord = {
   date: string;
   off: boolean;
-  shift: "MORNING" | "AFTERNOON" | null;
+  shiftId: number | null;
+  shiftName: string | null;
   hours: number;
   note: string | null;
   // Tên ngày lễ của ngày này, null nếu không phải ngày lễ

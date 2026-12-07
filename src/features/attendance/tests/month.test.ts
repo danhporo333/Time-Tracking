@@ -24,8 +24,8 @@ beforeEach(() => {
   vi.mocked(queries.findHolidaysInMonth).mockResolvedValue([] as never);
   vi.mocked(queries.sumHoursByUserAndShiftOnDates).mockResolvedValue([] as never);
   vi.mocked(queries.findShifts).mockResolvedValue([
-    { id: 1, code: "MORNING", defaultHours: 8.5 },
-    { id: 2, code: "AFTERNOON", defaultHours: 10 },
+    { id: 1, name: "Sáng", defaultHours: 8.5, isActive: true },
+    { id: 2, name: "Chiều", defaultHours: 10, isActive: true },
   ] as never);
 });
 
@@ -40,8 +40,8 @@ describe("getMonthHours", () => {
     const r = await getMonthHours("2026-11");
 
     expect(r).toEqual([
-      { userId: 3, morningHours: 22.5, afternoonHours: 10, morningHolidayHours: 0, afternoonHolidayHours: 0, probationHours: 0, probationHolidayHours: 0 },
-      { userId: 4, morningHours: 8.5, afternoonHours: 0, morningHolidayHours: 0, afternoonHolidayHours: 0, probationHours: 0, probationHolidayHours: 0 },
+      { userId: 3, shiftHours: { 1: 22.5, 2: 10 }, shiftHolidayHours: {}, probationHours: 0, probationHolidayHours: 0 },
+      { userId: 4, shiftHours: { 1: 8.5 }, shiftHolidayHours: {}, probationHours: 0, probationHolidayHours: 0 },
     ]);
   });
 
@@ -51,7 +51,7 @@ describe("getMonthHours", () => {
       { userId: 4, shiftId: 1, _sum: { hours: null } },
     ] as never);
 
-    expect(await getMonthHours("2026-11")).toEqual([{ userId: 4, morningHours: 0, afternoonHours: 0, morningHolidayHours: 0, afternoonHolidayHours: 0, probationHours: 0, probationHolidayHours: 0 }]);
+    expect(await getMonthHours("2026-11")).toEqual([{ userId: 4, shiftHours: { 1: 0 }, shiftHolidayHours: {}, probationHours: 0, probationHolidayHours: 0 }]);
   });
 
   it("truyền userId xuống tầng dữ liệu", async () => {
@@ -64,13 +64,13 @@ describe("getMonthHours", () => {
 describe("getUserMonthDays", () => {
   it("đổi dòng chấm công về dạng ngày, ca, giờ", async () => {
     vi.mocked(queries.findUserEntriesInMonth).mockResolvedValue([
-      { workDate: new Date("2026-10-31T00:00:00.000Z"), isOff: false, hours: d(10), note: null, shift: { code: "AFTERNOON" } },
+      { workDate: new Date("2026-10-31T00:00:00.000Z"), isOff: false, hours: d(10), note: null, shift: { id: 2, name: "Chiều" } },
       { workDate: new Date("2026-11-01T00:00:00.000Z"), isOff: true, hours: d(0), note: null, shift: null },
     ] as never);
 
     expect(await getUserMonthDays(3, "2026-10")).toEqual([
-      { date: "2026-10-31", off: false, shift: "AFTERNOON", hours: 10, note: null , holiday: null },
-      { date: "2026-11-01", off: true, shift: null, hours: 0, note: null , holiday: null },
+      { date: "2026-10-31", off: false, shiftId: 2, shiftName: "Chiều", hours: 10, note: null, holiday: null },
+      { date: "2026-11-01", off: true, shiftId: null, shiftName: null, hours: 0, note: null, holiday: null },
     ]);
   });
 });

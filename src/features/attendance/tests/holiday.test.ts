@@ -22,8 +22,8 @@ const d = (v: number) => ({ toNumber: () => v, valueOf: () => v, toString: () =>
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(queries.findShifts).mockResolvedValue([
-    { id: 1, code: "MORNING", defaultHours: 8.5 },
-    { id: 2, code: "AFTERNOON", defaultHours: 10 },
+    { id: 1, name: "Sáng", defaultHours: 8.5, isActive: true },
+    { id: 2, name: "Chiều", defaultHours: 10, isActive: true },
   ] as never);
   vi.mocked(queries.findStaffByIds).mockImplementation(((ids: number[]) =>
     Promise.resolve(ids.map((id) => ({ id, role: "STAFF", isActive: true })))) as never);
@@ -48,7 +48,7 @@ describe("getMonthHours tách giờ ngày lễ", () => {
     const r = await getMonthHours("2026-11");
 
     expect(r).toEqual([
-      { userId: 3, morningHours: 17, afternoonHours: 0, morningHolidayHours: 8.5, afternoonHolidayHours: 0, probationHours: 0, probationHolidayHours: 0 },
+      { userId: 3, shiftHours: { 1: 17 }, shiftHolidayHours: { 1: 8.5 }, probationHours: 0, probationHolidayHours: 0 },
     ]);
     expect(queries.sumHoursByUserAndShiftOnDates).toHaveBeenCalledWith([new Date("2026-11-02T00:00:00.000Z")], undefined);
   });
@@ -58,7 +58,7 @@ describe("getMonthHours tách giờ ngày lễ", () => {
       { userId: 4, shiftId: 2, _sum: { hours: d(10) } },
     ] as never);
     expect(await getMonthHours("2026-11")).toEqual([
-      { userId: 4, morningHours: 0, afternoonHours: 10, morningHolidayHours: 0, afternoonHolidayHours: 0, probationHours: 0, probationHolidayHours: 0 },
+      { userId: 4, shiftHours: { 2: 10 }, shiftHolidayHours: {}, probationHours: 0, probationHolidayHours: 0 },
     ]);
   });
 });
@@ -66,8 +66,8 @@ describe("getMonthHours tách giờ ngày lễ", () => {
 describe("getUserMonthDays gắn tên ngày lễ", () => {
   it("ngày trùng ngày lễ có tên, ngày khác thì null", async () => {
     vi.mocked(queries.findUserEntriesInMonth).mockResolvedValue([
-      { workDate: new Date("2026-11-01T00:00:00.000Z"), isOff: false, hours: d(8.5), note: null, shift: { code: "MORNING" } },
-      { workDate: new Date("2026-11-02T00:00:00.000Z"), isOff: false, hours: d(8.5), note: null, shift: { code: "MORNING" } },
+      { workDate: new Date("2026-11-01T00:00:00.000Z"), isOff: false, hours: d(8.5), note: null, shift: { id: 1, name: "Sáng" } },
+      { workDate: new Date("2026-11-02T00:00:00.000Z"), isOff: false, hours: d(8.5), note: null, shift: { id: 1, name: "Sáng" } },
     ] as never);
     vi.mocked(queries.findHolidaysInMonth).mockResolvedValue([
       { workDate: new Date("2026-11-02T00:00:00.000Z"), note: "Giỗ" },
@@ -80,7 +80,7 @@ describe("getUserMonthDays gắn tên ngày lễ", () => {
 });
 
 describe("saveDayEntriesFor và ngày lễ", () => {
-  const entries = [{ userId: 3, off: false, morning: { hours: 8.5 } }];
+  const entries = [{ userId: 3, off: false, shifts: [{ shiftId: 1, hours: 8.5 }] }];
 
   it("tích lễ thì ghi tên lễ của ngày đó", async () => {
     await saveDayEntriesFor("2026-11-02", entries, { note: "Giỗ" });

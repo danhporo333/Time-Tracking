@@ -9,39 +9,36 @@ export function findActiveStaff() {
 }
 
 export function findRatesByMonth(month: string) {
-  return prisma.monthlyRate.findMany({
+  return prisma.shiftRate.findMany({
     where: { month },
-    select: { userId: true, morningRate: true, afternoonRate: true },
+    select: { userId: true, shiftId: true, rate: true },
   });
 }
 
-export async function findShiftDefaultRates() {
-  const shifts = await prisma.shift.findMany({ select: { code: true, defaultRate: true } });
-  const rate = (code: "MORNING" | "AFTERNOON") => shifts.find((s) => s.code === code)?.defaultRate;
-  return { morning: rate("MORNING"), afternoon: rate("AFTERNOON") };
+// Các ca đang dùng (chưa ẩn), theo thứ tự hiển thị.
+export function findActiveShifts() {
+  return prisma.shift.findMany({
+    where: { isActive: true },
+    select: { id: true, name: true, defaultRate: true, isSystem: true },
+    orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+  });
 }
 
 // skipDuplicates: chạy lại hoặc chạy song song không ghi đè dòng đã có.
-export function insertRates(
-  rows: { userId: number; month: string; morningRate: number; afternoonRate: number }[],
-) {
-  return prisma.monthlyRate.createMany({ data: rows, skipDuplicates: true });
+export function insertRates(rows: { userId: number; month: string; shiftId: number; rate: number }[]) {
+  return prisma.shiftRate.createMany({ data: rows, skipDuplicates: true });
 }
 
-export function updateRates(
-  month: string,
-  rows: { userId: number; morningRate: number; afternoonRate: number }[],
-) {
+export function updateRates(month: string, rows: { userId: number; shiftId: number; rate: number }[]) {
   return prisma.$transaction(
     rows.map((r) =>
-      prisma.monthlyRate.update({
-        where: { userId_month: { userId: r.userId, month } },
-        data: { morningRate: r.morningRate, afternoonRate: r.afternoonRate },
+      prisma.shiftRate.update({
+        where: { userId_month_shiftId: { userId: r.userId, month, shiftId: r.shiftId } },
+        data: { rate: r.rate },
       }),
     ),
   );
 }
-
 export function findMonthSetting(month: string) {
   return prisma.monthSetting.findUnique({ where: { month }, select: { month: true, probationRate: true } });
 }

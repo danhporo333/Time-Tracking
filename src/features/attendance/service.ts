@@ -35,33 +35,33 @@ export async function getDayEntries(date: string): Promise<DayView> {
     findShifts(),
     findHolidayByDate(date),
   ]);
-  const hoursOf = (code: "MORNING" | "AFTERNOON") =>
-    Number(shifts.find((s) => s.code === code)?.defaultHours ?? 0);
+  // Ca đã ẩn chỉ hiện khi ngày này đã có người chấm, để không mất dữ liệu khi lưu lại.
+  const usedShiftIds = new Set(entries.flatMap((e) => (e.shiftId === null ? [] : [e.shiftId])));
 
   const rows: DayEntryRow[] = staff.map((s) => {
     const mine = entries.filter((e) => e.userId === s.id);
-    const pick = (code: "MORNING" | "AFTERNOON"): ShiftEntry | null => {
-      const e = mine.find((x) => !x.isOff && x.shift?.code === code);
-      return e ? { hours: Number(e.hours), note: e.note } : null;
-    };
+    const byShift: Record<number, ShiftEntry> = {};
+    for (const e of mine) {
+      if (!e.isOff && e.shiftId !== null) byShift[e.shiftId] = { hours: Number(e.hours), note: e.note };
+    }
     return {
       userId: s.id,
       fullName: s.fullName,
       username: s.username,
       off: mine.some((e) => e.isOff),
-      morning: pick("MORNING"),
-      afternoon: pick("AFTERNOON"),
+      shifts: byShift,
     };
   });
 
   return {
     date,
-    defaultHours: { morning: hoursOf("MORNING"), afternoon: hoursOf("AFTERNOON") },
+    shifts: shifts
+      .filter((s) => s.isActive || usedShiftIds.has(s.id))
+      .map((s) => ({ ...s, defaultHours: Number(s.defaultHours) })),
     holiday: holiday?.note ?? null,
     rows,
   };
 }
-
 // holiday: { note } nếu ngày này là ngày lễ (lương ca nhân đôi), null nếu không, undefined thì giữ nguyên ngày lễ cũ.
 export async function saveDayEntriesFor(
   date: string,
@@ -72,7 +72,7 @@ export async function saveDayEntriesFor(
   if (new Set(ids).size !== ids.length) {
     return fail("COMMON_001", "Một nhân viên xuất hiện nhiều lần");
   }
-  if (entries.some((e) => e.off && (e.morning || e.afternoon))) {
+  if (entries.some((e) => e.off && e.shifts.length > 0)) {
     return fail("ATT_002", "Ngày đã Off nhưng có ca, hoặc có ca nhưng đánh dấu Off");
   }
 
@@ -84,57 +84,58 @@ export async function saveDayEntriesFor(
     if (!user.isActive) return fail("ATT_003", "Nhân viên đã nghỉ việc, không chấm công được");
   }
 
-  const morningId = shifts.find((s) => s.code === "MORNING")?.id;
-  const afternoonId = shifts.find((s) => s.code === "AFTERNOON")?.id;
-  if (morningId === undefined || afternoonId === undefined) {
-    return fail("COMMON_003", "Thiếu cấu hình ca, hãy chạy seed");
+  const shiftIds = new Set(shifts.map((s) => s.id));
+  const picked = entries.flatMap((e) => e.shifts.map((s) => s.shiftId));
+  if (picked.some((id) => !shiftIds.has(id))) return fail("SHIFT_004", "Không tìm thấy ca");
+  if (entries.some((e) => new Set(e.shifts.map((s) => s.shiftId)).size !== e.shifts.length)) {
+    return fail("COMMON_001", "Một ca được chọn nhiều lần");
+  }
+  const hiddenIds = new Set(shifts.filter((s) => !s.isActive).map((s) => s.id));
+  if (picked.some((id) => hiddenIds.has(id))) {
+    const existing = new Set(
+      (await findEntriesByDate(date)).filter((e) => !e.isOff).map((e) => `${e.userId}:${e.shiftId}`),
+    );
+    if (entries.some((e) => e.shifts.some((s) => hiddenIds.has(s.shiftId) && !existing.has(`${e.userId}:${s.shiftId}`)))) {
+      return fail("SHIFT_005", "Ca đã ẩn, chỉ có thể sửa lượt chấm công cũ");
+    }
   }
 
   const rows = entries.flatMap((e): NewEntry[] => {
     if (e.off) return [{ userId: e.userId, shiftId: null, hours: 0, isOff: true, note: null }];
-    const list: NewEntry[] = [];
-    if (e.morning) {
-      list.push({ userId: e.userId, shiftId: morningId, hours: e.morning.hours, isOff: false, note: e.morning.note ?? null });
-    }
-    if (e.afternoon) {
-      list.push({ userId: e.userId, shiftId: afternoonId, hours: e.afternoon.hours, isOff: false, note: e.afternoon.note ?? null });
-    }
-    return list;
+    return e.shifts.map((s) => ({
+      userId: e.userId,
+      shiftId: s.shiftId,
+      hours: s.hours,
+      isOff: false,
+      note: s.note ?? null,
+    }));
   });
-
   await replaceDayEntries(date, ids, rows);
   if (holiday !== undefined) await replaceHolidayDay(date, holiday);
   return ok({ saved: entries.length });
 }
 
-// Tổng giờ sáng, chiều của từng nhân viên trong tháng. Ca chiều tính theo ngày bắt đầu ca.
-// Giờ rơi vào ngày lễ được tách riêng (holiday...Hours) để payroll tính thêm một lần, thành ×2.
+// Tổng giờ theo ca của từng nhân viên trong tháng. Ca qua nửa đêm tính theo ngày bắt đầu ca.
+// Giờ rơi vào ngày lễ được tách riêng (shiftHolidayHours) để payroll tính thêm một lần, thành ×2.
 // probationCutoffs: mốc thử việc của từng người (xem ProbationCutoff). Không truyền thì không tách giờ thử việc.
 export async function getMonthHours(
   month: string,
   userId?: number,
   probationCutoffs?: Map<number, ProbationCutoff>,
 ): Promise<MonthHours[]> {
-  const [sums, holidays, shifts] = await Promise.all([
-    sumHoursByUserAndShift(month, userId),
-    findHolidaysInMonth(month),
-    findShifts(),
-  ]);
+  const [sums, holidays] = await Promise.all([sumHoursByUserAndShift(month, userId), findHolidaysInMonth(month)]);
   const holidaySums = await sumHoursByUserAndShiftOnDates(
     holidays.map((h) => h.workDate),
     userId,
   );
-  const codeById = new Map(shifts.map((s) => [s.id, s.code]));
   const byUser = new Map<number, MonthHours>();
   const entryFor = (id: number): MonthHours => {
     const existing = byUser.get(id);
     if (existing) return existing;
     const created: MonthHours = {
       userId: id,
-      morningHours: 0,
-      afternoonHours: 0,
-      morningHolidayHours: 0,
-      afternoonHolidayHours: 0,
+      shiftHours: {},
+      shiftHolidayHours: {},
       probationHours: 0,
       probationHolidayHours: 0,
     };
@@ -143,20 +144,14 @@ export async function getMonthHours(
   };
 
   for (const sum of sums) {
-    const code = sum.shiftId === null ? undefined : codeById.get(sum.shiftId);
-    if (!code) continue;
+    if (sum.shiftId === null) continue;
     const entry = entryFor(sum.userId);
-    const hours = Number(sum._sum.hours ?? 0);
-    if (code === "MORNING") entry.morningHours += hours;
-    else entry.afternoonHours += hours;
+    entry.shiftHours[sum.shiftId] = (entry.shiftHours[sum.shiftId] ?? 0) + Number(sum._sum.hours ?? 0);
   }
   for (const sum of holidaySums) {
-    const code = sum.shiftId === null ? undefined : codeById.get(sum.shiftId);
-    if (!code) continue;
+    if (sum.shiftId === null) continue;
     const entry = entryFor(sum.userId);
-    const hours = Number(sum._sum.hours ?? 0);
-    if (code === "MORNING") entry.morningHolidayHours += hours;
-    else entry.afternoonHolidayHours += hours;
+    entry.shiftHolidayHours[sum.shiftId] = (entry.shiftHolidayHours[sum.shiftId] ?? 0) + Number(sum._sum.hours ?? 0);
   }
 
   const result = [...byUser.values()];
@@ -165,7 +160,7 @@ export async function getMonthHours(
   const probationIds = result.map((h) => h.userId).filter((id) => probationCutoffs.has(id));
   const rows = await findShiftEntriesOfUsersInMonth(probationIds, month);
   const entries = rows.flatMap((r) =>
-    r.shift ? [{ userId: r.userId, workDate: r.workDate, hours: Number(r.hours), shift: r.shift.code }] : [],
+    r.shiftId === null ? [] : [{ userId: r.userId, workDate: r.workDate, hours: Number(r.hours), shiftId: r.shiftId }],
   );
   const holidayDates = new Set(holidays.map((h) => h.workDate.toISOString().slice(0, 10)));
   return result.map((h) => {
@@ -173,7 +168,6 @@ export async function getMonthHours(
     return cutoff === undefined ? h : applyProbationSplit(h, cutoff, entries, holidayDates);
   });
 }
-
 export async function getUserMonthDays(userId: number, month: string): Promise<DayRecord[]> {
   const [rows, holidays] = await Promise.all([
     findUserEntriesInMonth(userId, month),
@@ -185,7 +179,8 @@ export async function getUserMonthDays(userId: number, month: string): Promise<D
     return {
       date,
       off: r.isOff,
-      shift: r.shift?.code ?? null,
+      shiftId: r.shift?.id ?? null,
+      shiftName: r.shift?.name ?? null,
       hours: Number(r.hours),
       note: r.note,
       holiday: holidayNote.get(date) ?? null,

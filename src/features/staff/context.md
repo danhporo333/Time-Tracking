@@ -6,7 +6,7 @@ Quản lý nhân viên: tạo, sửa tên và lương mặc định, đặt lạ
 - `actions.ts`: `createStaff`, `updateStaff`, `resetPassword`, `setStaffActive`. Mỗi action gọi `requireOwner()` trước. Lỗi lương mặc định trả `RATE_001`, lỗi dữ liệu khác `COMMON_001`.
 - `service.ts`: `listStaff` (chỉ role STAFF, không trả `passwordHash`), `createStaffAccount` (trùng tên: `STAFF_001`), `updateStaffAccount`, `resetStaffPassword` (không thấy: `STAFF_002`), `changeStaffActive` (chủ quán: `STAFF_003`).
 - Tài khoản chủ quán không hiện trong danh sách và không sửa, đặt lại mật khẩu được ở đây (chủ quán tự đổi ở `/change-password`).
-- `users.default_rate` (cột tùy chọn) chỉ để feature `rates` dùng khi tạo mức lương tháng đầu. Đổi nó không đổi các tháng đã có.
+- `users.default_rate` (cột tùy chọn) dùng để khởi tạo mức cho hai ca gốc khi nhân viên chưa có mức tháng trước. Đổi nó không đổi các tháng đã có.
 - Tên đăng nhập: 3-50 ký tự, chữ thường, số, `. _ -`. Mật khẩu 6-72 ký tự. Ô mật khẩu ở form tạo và đặt lại hiện chữ thường để chủ quán đọc cho nhân viên.
 - Thử việc: cột `users.is_probation`, `users.official_from`. Form tạo có ô "Thử việc" tích sẵn (`isProbation`). Thẻ nhân viên hiện nhãn "Thử việc" hoặc "Chính thức từ dd/mm".
 - `promoteStaff` (Action): `is_probation = false`, `official_from = hôm nay` giờ Việt Nam (`promoteStaffAccount`). Đã chính thức: `STAFF_004`.

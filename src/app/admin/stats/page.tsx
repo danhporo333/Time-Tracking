@@ -14,7 +14,7 @@ export default async function AdminStatsPage({ searchParams }: PageProps<"/admin
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="page-title">Thống kê</h1>
-          <p className="mt-1 text-sm text-stone-600">Ngày nghỉ, lỗi và tiền phạt theo tháng.</p>
+          <p className="mt-1 text-sm text-stone-600">Giờ làm theo ca, ngày nghỉ, lỗi và tiền phạt theo tháng.</p>
         </div>
         <MonthPicker basePath="/admin/stats" month={month} />
       </div>

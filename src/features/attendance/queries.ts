@@ -18,13 +18,16 @@ export function findStaffByIds(ids: number[]) {
 }
 
 export function findShifts() {
-  return prisma.shift.findMany({ select: { id: true, code: true, defaultHours: true } });
+  return prisma.shift.findMany({
+    select: { id: true, name: true, defaultHours: true, isActive: true },
+    orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+  });
 }
 
 export function findEntriesByDate(date: string) {
   return prisma.workEntry.findMany({
     where: { workDate: dateToDb(date) },
-    select: { userId: true, isOff: true, hours: true, note: true, shift: { select: { code: true } } },
+    select: { userId: true, isOff: true, hours: true, note: true, shiftId: true },
   });
 }
 
@@ -94,7 +97,7 @@ export function findUserEntriesInMonth(userId: number, month: string) {
   const { start, end } = monthRange(month);
   return prisma.workEntry.findMany({
     where: { userId, workDate: { gte: start, lt: end } },
-    select: { workDate: true, isOff: true, hours: true, note: true, shift: { select: { code: true } } },
+    select: { workDate: true, isOff: true, hours: true, note: true, shift: { select: { id: true, name: true } } },
     orderBy: [{ workDate: "asc" }, { id: "asc" }],
   });
 }
@@ -114,6 +117,6 @@ export function findShiftEntriesOfUsersInMonth(userIds: number[], month: string)
   const { start, end } = monthRange(month);
   return prisma.workEntry.findMany({
     where: { isOff: false, userId: { in: userIds }, workDate: { gte: start, lt: end }, shiftId: { not: null } },
-    select: { userId: true, workDate: true, hours: true, shift: { select: { code: true } } },
+    select: { userId: true, workDate: true, hours: true, shiftId: true },
   });
 }

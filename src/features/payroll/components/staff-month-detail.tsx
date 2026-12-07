@@ -6,7 +6,6 @@ import { PayrollFigures } from "./payroll-figures";
 
 type StaffMonthDetailProps = { detail: StaffMonthDetail };
 
-const SHIFT_LABEL = { MORNING: "Ca sáng", AFTERNOON: "Ca chiều" } as const;
 const ADJUSTMENT_LABEL = { BONUS: "Thưởng", PENALTY: "Phạt", MEAL: "Ăn uống" } as const;
 const ADJUSTMENT_COLOR = { BONUS: "text-green-700", PENALTY: "text-red-700", MEAL: "text-amber-700" } as const;
 
@@ -38,8 +37,8 @@ export function StaffMonthDetailView({ detail }: StaffMonthDetailProps) {
                   {day.probation && !day.off && <p className="text-sm font-medium text-sky-700">Thử việc</p>}
                   {day.off && <p className="text-sm text-stone-500">Off</p>}
                   {day.entries.map((e) => (
-                    <p key={e.shift} className="text-sm text-stone-600">
-                      {SHIFT_LABEL[e.shift]}: {formatHours(e.hours)} giờ
+                    <p key={e.shiftId} className="text-sm text-stone-600">
+                      {e.shiftName}: {formatHours(e.hours)} giờ
                       {e.note && <span className="text-stone-400"> · {e.note}</span>}
                     </p>
                   ))}

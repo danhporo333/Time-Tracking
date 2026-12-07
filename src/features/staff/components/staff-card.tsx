@@ -2,7 +2,7 @@ import type { StaffItem } from "../types";
 import { EditStaffForm } from "./edit-staff-form";
 import { ProbationForm } from "./probation-form";
 import { ResetPasswordForm } from "./reset-password-form";
-import { SetActiveForm } from "./set-active-form";
+import { DeleteStaffForm } from "./delete-staff-form";
 
 type StaffCardProps = { staff: StaffItem };
 
@@ -59,7 +59,7 @@ export function StaffCard({ staff }: StaffCardProps) {
         )}
         <ResetPasswordForm staffId={staff.id} />
         <hr className="border-stone-200" />
-        <SetActiveForm staffId={staff.id} isActive={staff.isActive} />
+        <DeleteStaffForm staffId={staff.id} fullName={staff.fullName} />
       </div>
     </details>
   );

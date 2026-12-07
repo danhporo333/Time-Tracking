@@ -42,7 +42,11 @@ describe("validate", () => {
   it("mức lương không phải số nguyên dương trả RATE_001", async () => {
     const r = await saveMonthlyRates(
       undefined,
-      form([["month", "2026-11"], ["userId", "1"], ["morning-1", "-5"], ["afternoon-1", "26000"]]),
+      form([
+        ["month", "2026-11"],
+        ["pair", "1:1"], ["rate-1-1", "-5"],
+        ["pair", "1:2"], ["rate-1-2", "26000"],
+      ]),
     );
     expect(r.success === false && r.error.code).toBe("RATE_001");
     expect(service.saveRatesFor).not.toHaveBeenCalled();
@@ -54,14 +58,45 @@ describe("validate", () => {
       undefined,
       form([
         ["month", "2026-11"],
-        ["userId", "1"], ["morning-1", "25000"], ["afternoon-1", "27000"],
-        ["userId", "2"], ["morning-2", "24000"], ["afternoon-2", "26000"],
+        ["pair", "1:1"], ["rate-1-1", "25000"],
+        ["pair", "1:2"], ["rate-1-2", "27000"],
+        ["pair", "2:1"], ["rate-2-1", "24000"],
+        ["pair", "2:2"], ["rate-2-2", "26000"],
+        ["pair", "2:3"], ["rate-2-3", "30000"],
       ]),
     );
     expect(service.saveRatesFor).toHaveBeenCalledWith("2026-11", [
-      { userId: 1, morningRate: 25000, afternoonRate: 27000 },
-      { userId: 2, morningRate: 24000, afternoonRate: 26000 },
+      {
+        userId: 1,
+        rates: [
+          { shiftId: 1, rate: 25000 },
+          { shiftId: 2, rate: 27000 },
+        ],
+      },
+      {
+        userId: 2,
+        rates: [
+          { shiftId: 1, rate: 24000 },
+          { shiftId: 2, rate: 26000 },
+          { shiftId: 3, rate: 30000 },
+        ],
+      },
     ]);
+  });
+
+  it("không có cặp nào thì trả COMMON_001, không gọi service", async () => {
+    const r = await saveMonthlyRates(undefined, form([["month", "2026-11"]]));
+    expect(r.success === false && r.error.code).toBe("COMMON_001");
+    expect(service.saveRatesFor).not.toHaveBeenCalled();
+  });
+
+  it("mã ca sai trả COMMON_001", async () => {
+    const r = await saveMonthlyRates(
+      undefined,
+      form([["month", "2026-11"], ["pair", "1:abc"], ["rate-1-abc", "25000"]]),
+    );
+    expect(r.success === false && r.error.code).toBe("COMMON_001");
+    expect(service.saveRatesFor).not.toHaveBeenCalled();
   });
 });
 

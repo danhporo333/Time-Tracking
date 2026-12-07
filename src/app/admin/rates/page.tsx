@@ -15,9 +15,9 @@ export default async function AdminRatesPage({ searchParams }: PageProps<"/admin
   const { month: monthParam } = await searchParams;
   const month = isValidMonth(monthParam) ? monthParam : currentMonth();
   await autoEnsureMonthRates(month);
-  const [rows, probationRate] = await Promise.all([getMonthlyRates(month), getProbationRate(month)]);
+  const [{ shifts, rows }, probationRate] = await Promise.all([getMonthlyRates(month), getProbationRate(month)]);
 
-  const missing = rows.filter((r) => r.morningRate === null).length;
+  const missing = rows.filter((r) => shifts.some((s) => r.rates[s.id] === undefined)).length;
   const noStaff = rows.length === 0;
 
   return (
@@ -47,7 +47,7 @@ export default async function AdminRatesPage({ searchParams }: PageProps<"/admin
             />
           )}
           <ProbationRateForm key={`probation-${month}`} month={month} probationRate={probationRate} />
-          <RatesForm key={month} month={month} rows={rows} />
+          <RatesForm key={month} month={month} shifts={shifts} rows={rows} />
         </>
       )}
     </main>

@@ -11,7 +11,7 @@ export function PayrollFigures({ row }: PayrollFiguresProps) {
       <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
         {(row.probationHours > 0 || row.isProbation) && (
           <div className="col-span-2">
-            <dt className="text-stone-500">Thử việc (cả hai ca)</dt>
+            <dt className="text-stone-500">Thử việc (mọi ca)</dt>
             <dd className="font-medium">
               {formatHours(row.probationHours)} giờ
               {row.probationRate !== null && (
@@ -20,24 +20,15 @@ export function PayrollFigures({ row }: PayrollFiguresProps) {
             </dd>
           </div>
         )}
-        <div>
-          <dt className="text-stone-500">Ca sáng</dt>
-          <dd className="font-medium">
-            {formatHours(row.morningHours)} giờ
-            {row.morningRate !== null && (
-              <span className="font-normal text-stone-500"> × {formatVnd(row.morningRate)}</span>
-            )}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-stone-500">Ca chiều</dt>
-          <dd className="font-medium">
-            {formatHours(row.afternoonHours)} giờ
-            {row.afternoonRate !== null && (
-              <span className="font-normal text-stone-500"> × {formatVnd(row.afternoonRate)}</span>
-            )}
-          </dd>
-        </div>
+        {row.shifts.map((line) => (
+          <div key={line.shiftId}>
+            <dt className="text-stone-500">{line.name}</dt>
+            <dd className="font-medium">
+              {formatHours(line.hours)} giờ
+              {line.rate !== null && <span className="font-normal text-stone-500"> × {formatVnd(line.rate)}</span>}
+            </dd>
+          </div>
+        ))}
         <div>
           <dt className="text-stone-500">Lương ca</dt>
           <dd className="font-medium">{row.shiftPay === null ? "—" : formatVnd(row.shiftPay)}</dd>

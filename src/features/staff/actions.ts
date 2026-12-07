@@ -13,6 +13,7 @@ import {
 import {
   changeStaffActive,
   createStaffAccount,
+  deleteStaffAccount,
   promoteStaffAccount,
   resetStaffPassword,
   revertStaffProbation,
@@ -93,6 +94,16 @@ export async function setStaffActive(
   });
   if (!parsed.success) return invalid(parsed.error.issues, parsed.error.flatten());
   return done(await changeStaffActive(parsed.data.id, parsed.data.isActive));
+}
+
+export async function deleteStaff(
+  _prev: ActionResult | undefined,
+  formData: FormData,
+): Promise<ActionResult> {
+  await requireOwner();
+  const parsed = staffIdSchema.safeParse({ id: field(formData, "id") });
+  if (!parsed.success) return invalid(parsed.error.issues, parsed.error.flatten());
+  return done(await deleteStaffAccount(parsed.data.id));
 }
 
 export async function promoteStaff(

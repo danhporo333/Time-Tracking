@@ -20,13 +20,12 @@ const noteField = z
   .transform((v) => (v === "" ? undefined : v))
   .optional();
 
-const shiftSchema = z.object({ hours: hoursField, note: noteField });
+const shiftSchema = z.object({ shiftId: z.coerce.number().int().positive(), hours: hoursField, note: noteField });
 
 export const dayEntrySchema = z.object({
   userId: z.coerce.number().int().positive(),
   off: z.boolean(),
-  morning: shiftSchema.optional(),
-  afternoon: shiftSchema.optional(),
+  shifts: z.array(shiftSchema).default([]),
 });
 
 // Ngày lễ: null nếu không tích, { note } nếu tích. Bắt buộc ghi tên lễ khi đã tích.

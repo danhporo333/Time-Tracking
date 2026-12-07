@@ -82,6 +82,10 @@ Mã có dạng `[FEATURE]_[SỐ]`.
 | `STAFF_004` | Nhân viên đã là chính thức (bấm lên chính thức lần nữa) |
 | `STAFF_005` | Chỉ đưa lại về thử việc được với nhân viên đã bấm lên chính thức |
 | `SHIFT_001` | Giờ hoặc mức mặc định không hợp lệ |
+| `SHIFT_002` | Không thể xóa ca gốc |
+| `SHIFT_003` | Ca đã có chấm công, có thể ẩn |
+| `SHIFT_004` | Ca được chọn khi chấm công không tồn tại |
+| `SHIFT_005` | Ca đã ẩn, chỉ có thể sửa lượt chấm công cũ |
 | `RATE_001` | Mức lương phải là số nguyên dương (áp dụng cả lương mặc định của nhân viên) |
 | `RATE_002` | Chưa có mức lương của tháng này, cần chép từ tháng trước |
 | `ATT_001` | Số giờ không hợp lệ (nhỏ hơn 0 hoặc lớn hơn 24) |
@@ -122,8 +126,11 @@ Cột Auth: `Owner` chỉ chủ quán, `User` mọi người đã đăng nhập,
 
 | Hàm | Loại | Mô tả | Auth |
 | --- | --- | --- | --- |
-| `getShifts` | Đọc | Hai ca và mức mặc định | User |
+| `getShifts` | Đọc | Danh sách ca và cấu hình mặc định | User |
 | `updateShift` | Action | Sửa giờ, số giờ và mức mặc định | Owner |
+| `createShift` | Action | Tạo ca từ tên, giờ bắt đầu và kết thúc, số giờ và mức mặc định | Owner |
+| `deleteShift` | Action | Xóa ca tùy chỉnh chưa có chấm công | Owner |
+| `setShiftActive` | Action | Ẩn hoặc dùng lại ca bằng `id` và `active` | Owner |
 
 ### rates
 
@@ -131,7 +138,7 @@ Cột Auth: `Owner` chỉ chủ quán, `User` mọi người đã đăng nhập,
 | --- | --- | --- | --- |
 | `getMonthlyRates` | Đọc | Mức lương mọi nhân viên của một tháng | Owner |
 | `ensureMonthRates` | Action | Nếu tháng chưa có thì chép từ tháng trước (hoặc mức mặc định) | Owner |
-| `saveMonthlyRates` | Action | Lưu mức sáng và chiều của một số nhân viên trong tháng | Owner |
+| `saveMonthlyRates` | Action | Lưu mức theo ca của từng nhân viên trong tháng | Owner |
 | `getProbationRate` | Đọc | Mức thử việc của tháng, `null` nếu tháng chưa tạo mức | Owner |
 | `saveProbationRate` | Action | Lưu mức thử việc của tháng. Vào: `month`, `probationRate`. Lỗi: `RATE_001`, `RATE_002`, `COMMON_002` | Owner |
 
@@ -182,15 +189,15 @@ Vào:
 {
   "date": "2026-11-05",
   "entries": [
-    { "userId": 3, "morning": { "hours": 8.5 }, "afternoon": { "hours": 10 } },
-    { "userId": 4, "morning": { "hours": 5.5, "note": "về sớm lúc 13h" } },
-    { "userId": 5, "off": true }
+    { "userId": 3, "off": false, "shifts": [{ "shiftId": 1, "hours": 8.5 }, { "shiftId": 2, "hours": 10 }] },
+    { "userId": 4, "off": false, "shifts": [{ "shiftId": 1, "hours": 5.5, "note": "về sớm lúc 13h" }] },
+    { "userId": 5, "off": true, "shifts": [] }
   ]
 }
 ```
 
 Quy tắc:
-- Mỗi người một mục. `morning` và `afternoon` có thể có một hoặc cả hai.
+- Mỗi người một mục, mỗi `shiftId` xuất hiện tối đa một lần trong `shifts`.
 - Có `off: true` thì không được kèm ca (`ATT_002`).
 - Ô giờ tự điền từ `shifts.default_hours` ở giao diện. Server vẫn kiểm tra `0 < hours <= 24` (`ATT_001`).
 - Ca chiều dùng `date` là ngày bắt đầu ca.
@@ -208,9 +215,9 @@ Ra:
 Vào: `month=2026-11`.
 
 Quy tắc, theo thứ tự cho từng nhân viên đang hoạt động chưa có dòng của tháng:
-1. Có dòng tháng trước thì chép `morning_rate`, `afternoon_rate` sang.
-2. Không có, mà nhân viên có `users.default_rate` thì dùng mức đó cho cả hai ca.
-3. Không có cả hai thì lấy `default_rate` của từng ca trong bảng `shifts`.
+1. Ưu tiên mức của cùng ca ở tháng trước.
+2. Với ca gốc của người chưa có mức tháng trước, dùng `users.default_rate` nếu có.
+3. Các trường hợp còn lại dùng `shifts.default_rate`.
 
 Cùng lúc tạo mức thử việc của tháng (`month_settings`) nếu chưa có: chép tháng trước, không có thì 22.000.
 
@@ -227,10 +234,10 @@ Ra:
   {
     "userId": 3,
     "fullName": "Hoàng",
-    "morningHours": 14,
-    "afternoonHours": 10,
-    "morningRate": 26000,
-    "afternoonRate": 28000,
+    "shifts": [
+      { "shiftId": 1, "name": "Ca sáng", "hours": 14, "rate": 26000 },
+      { "shiftId": 2, "name": "Ca chiều", "hours": 10, "rate": 28000 }
+    ],
     "isProbation": false,
     "probationHours": 0,
     "probationRate": 22000,
@@ -246,11 +253,11 @@ Ra:
 Công thức (chi tiết ở `DATABASE..md`):
 
 ```
-shiftPay = round(morningHours × morningRate + afternoonHours × afternoonRate + probationHours × probationRate)
+shiftPay = round(Σ[(giờ_ca + giờ_lễ_ca) × mức_ca] + (giờ_thử_việc + giờ_lễ_thử_việc) × mức_thử_việc)
 netPay   = shiftPay + bonus − penalty − meal
 ```
 
-`morningHours`, `afternoonHours` chỉ là giờ chính thức. `probationHours` là giờ thử việc gộp hai ca. Giờ ngày lễ được cộng thêm một lần cho cả ba loại (xem `DATABASE..md`).
+`shifts[].hours` là giờ chính thức. `probationHours` là giờ thử việc gộp mọi ca. Giờ ngày lễ được cộng thêm một lần.
 
 Lỗi có thể gặp: `RATE_002` nếu nhân viên có giờ chính thức nhưng chưa có mức của tháng, hoặc có giờ thử việc mà tháng chưa có mức thử việc.
 

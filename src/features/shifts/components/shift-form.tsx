@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import { FormMessage } from "@/shared/components/form-message";
 import { updateShift } from "../actions";
 import type { ShiftItem } from "../types";
+import { ShiftTimeInput } from "./shift-time-input";
 
 type ShiftFormProps = { shift: ShiftItem };
 
@@ -13,15 +14,18 @@ export function ShiftForm({ shift }: ShiftFormProps) {
   return (
     <form action={action} className="card flex flex-col gap-4">
       <input type="hidden" name="id" value={shift.id} />
-      <h2 className="font-semibold text-stone-900">{shift.name}</h2>
+      <h2 className="font-semibold text-stone-900">
+        {shift.name}
+        {!shift.isActive && <span className="ml-2 text-sm font-normal text-stone-500">(đã ẩn)</span>}
+      </h2>
       <div className="grid grid-cols-2 gap-4">
         <label className="field-label">
           Giờ bắt đầu
-          <input name="startTime" required defaultValue={shift.startTime} placeholder="07:30" className="input" />
+          <ShiftTimeInput name="startTime" defaultValue={shift.startTime} placeholder="07:30" />
         </label>
         <label className="field-label">
           Giờ kết thúc
-          <input name="endTime" required defaultValue={shift.endTime} placeholder="16:00" className="input" />
+          <ShiftTimeInput name="endTime" defaultValue={shift.endTime} placeholder="16:00" />
         </label>
       </div>
       <div className="grid grid-cols-2 gap-4">
@@ -46,9 +50,9 @@ export function ShiftForm({ shift }: ShiftFormProps) {
           />
         </label>
       </div>
-      {shift.code === "AFTERNOON" && (
+      {shift.endTime < shift.startTime && (
         <p className="text-xs text-stone-500">
-          Ca chiều kết thúc lúc 02:00 ngày hôm sau vẫn tính vào ngày bắt đầu ca. Giờ kết thúc chỉ để hiển thị.
+          Ca kết thúc sau nửa đêm (ngày hôm sau) vẫn tính vào ngày bắt đầu ca. Giờ kết thúc chỉ để hiển thị.
         </p>
       )}
       <FormMessage state={state} successText="Đã lưu." />

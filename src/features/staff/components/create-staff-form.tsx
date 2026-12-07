@@ -38,7 +38,7 @@ export function CreateStaffForm({ onDone, onCancel }: CreateStaffFormProps) {
         </label>
       </div>
       <label className="field-label">
-        Lương mặc định mọi ca (đ/giờ, có thể để trống)
+        Lương mặc định cho ca gốc (đ/giờ, có thể để trống)
         <input name="defaultRate" inputMode="numeric" placeholder="Ví dụ 27000" className="input" />
       </label>
       <label className="flex items-center gap-2 text-sm text-stone-700">

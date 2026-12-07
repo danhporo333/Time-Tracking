@@ -6,9 +6,11 @@ const prisma = new PrismaClient();
 async function main() {
   await prisma.shift.upsert({
     where: { code: "MORNING" },
-    update: {},
+    update: { isSystem: true },
     create: {
       code: "MORNING",
+      isSystem: true,
+      sortOrder: 1,
       name: "Ca sáng",
       startTime: "07:30",
       endTime: "16:00",
@@ -18,9 +20,11 @@ async function main() {
   });
   await prisma.shift.upsert({
     where: { code: "AFTERNOON" },
-    update: {},
+    update: { isSystem: true },
     create: {
       code: "AFTERNOON",
+      isSystem: true,
+      sortOrder: 2,
       name: "Ca chiều",
       startTime: "16:00",
       endTime: "02:00",

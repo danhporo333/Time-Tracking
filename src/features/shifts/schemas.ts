@@ -32,3 +32,13 @@ export const updateShiftSchema = z.object({
   defaultHours: hoursField,
   defaultRate: rateField,
 });
+
+export const createShiftSchema = z.object({
+  name: z.string().trim().min(1, "Hãy nhập tên ca").max(50, "Tên ca tối đa 50 ký tự"),
+  startTime: timeField,
+  endTime: timeField,
+  defaultHours: hoursField,
+  defaultRate: rateField,
+});
+
+export const shiftIdSchema = z.object({ id: z.coerce.number().int().positive() });

@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { fail, ok, type ActionResult } from "@/lib/result";
 import {
   findStaffList,
+  deleteStaffById,
   findUserRole,
   insertStaff,
   updateStaffActive,
@@ -64,6 +65,12 @@ export async function resetStaffPassword(
   if (!(await findStaffId(id))) return NOT_FOUND();
   await updateStaffPassword(id, await bcrypt.hash(newPassword, 10));
   return ok({ reset: true });
+}
+
+export async function deleteStaffAccount(id: number): Promise<ActionResult<StaffItem>> {
+  if (!(await findStaffId(id))) return NOT_FOUND();
+  const [, , , deleted] = await deleteStaffById(id);
+  return ok(deleted);
 }
 
 export async function changeStaffActive(

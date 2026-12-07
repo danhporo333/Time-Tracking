@@ -15,9 +15,12 @@ export function DayEntriesForm({ view }: DayEntriesFormProps) {
   return (
     <form action={action} className="flex flex-col gap-3">
       <input type="hidden" name="date" value={view.date} />
+      {view.shifts.map((s) => (
+        <input key={s.id} type="hidden" name="shiftId" value={s.id} />
+      ))}
       <HolidayToggle initialNote={view.holiday} />
       {view.rows.map((row) => (
-        <AttendanceRow key={row.userId} row={row} defaultHours={view.defaultHours} />
+        <AttendanceRow key={row.userId} row={row} shifts={view.shifts} />
       ))}
       <ActionToast state={state} successText="Đã lưu chấm công" />
       <button type="submit" disabled={pending} className="btn-primary sticky bottom-4 shadow-lg">

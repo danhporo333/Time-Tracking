@@ -18,7 +18,7 @@ export function EditStaffForm({ staff }: EditStaffFormProps) {
         <input name="fullName" required maxLength={100} defaultValue={staff.fullName} className="input" />
       </label>
       <label className="field-label">
-        Lương mặc định mọi ca (đ/giờ)
+        Lương mặc định cho ca gốc (đ/giờ)
         <input
           name="defaultRate"
           inputMode="numeric"

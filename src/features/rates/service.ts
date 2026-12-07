@@ -2,32 +2,40 @@ import { Prisma } from "@prisma/client";
 import { fail, ok, type ActionResult } from "@/lib/result";
 import { currentMonth, previousMonth } from "@/shared/utils/month";
 import {
+  findActiveShifts,
   findActiveStaff,
   findMonthSetting,
   findRatesByMonth,
-  findShiftDefaultRates,
   insertMonthSetting,
   insertRates,
   updateMonthSetting,
   updateRates,
 } from "./queries";
-import type { RatePair, RateRow } from "./types";
-import { resolveInitialRates, resolveProbationRate } from "./utils";
+import type { MonthlyRates, ShiftRates } from "./types";
+import { resolveInitialRate, resolveProbationRate } from "./utils";
 
-export async function getMonthlyRates(month: string): Promise<RateRow[]> {
-  const [staff, rates] = await Promise.all([findActiveStaff(), findRatesByMonth(month)]);
-  const byUser = new Map(rates.map((r) => [r.userId, r]));
-  return staff.map((s) => {
-    const rate = byUser.get(s.id);
-    return {
+type RateRecord = { userId: number; shiftId: number; rate: number };
+
+function groupByUser(rows: RateRecord[]): Map<number, ShiftRates> {
+  const map = new Map<number, ShiftRates>();
+  for (const r of rows) map.set(r.userId, { ...(map.get(r.userId) ?? {}), [r.shiftId]: r.rate });
+  return map;
+}
+
+// Các ca đang dùng và mức lương tháng của từng nhân viên đang làm.
+export async function getMonthlyRates(month: string): Promise<MonthlyRates> {
+  const [staff, rates, shifts] = await Promise.all([findActiveStaff(), findRatesByMonth(month), findActiveShifts()]);
+  const byUser = groupByUser(rates);
+  return {
+    shifts: shifts.map((s) => ({ id: s.id, name: s.name })),
+    rows: staff.map((s) => ({
       userId: s.id,
       fullName: s.fullName,
       username: s.username,
       isProbation: s.isProbation,
-      morningRate: rate?.morningRate ?? null,
-      afternoonRate: rate?.afternoonRate ?? null,
-    };
-  });
+      rates: byUser.get(s.id) ?? {},
+    })),
+  };
 }
 
 // Tạo mức thử việc của tháng nếu chưa có: chép tháng trước, không có thì mặc định. Không ghi đè.
@@ -40,34 +48,40 @@ async function ensureMonthSetting(month: string): Promise<void> {
   await insertMonthSetting(month, resolveProbationRate(previous?.probationRate ?? null));
 }
 
-// Tạo dòng lương còn thiếu của tháng (kể cả mức thử việc). Không ghi đè dòng đã có, chạy lại cho cùng kết quả.
+// Tạo mức lương còn thiếu của tháng (kể cả mức thử việc), theo từng nhân viên và từng ca đang dùng.
+// Không ghi đè mức đã có, chạy lại cho cùng kết quả. created là số mức (nhân viên × ca) vừa tạo.
 export async function ensureMonthRatesFor(month: string): Promise<ActionResult<{ created: number }>> {
-  const [staff, existing, previous, shiftRates] = await Promise.all([
+  const [staff, existing, previous, shifts] = await Promise.all([
     findActiveStaff(),
     findRatesByMonth(month),
     findRatesByMonth(previousMonth(month)),
-    findShiftDefaultRates(),
+    findActiveShifts(),
     ensureMonthSetting(month),
   ]);
-  if (shiftRates.morning === undefined || shiftRates.afternoon === undefined) {
-    return fail("COMMON_003", "Thiếu cấu hình ca, hãy chạy seed");
+  if (shifts.length === 0) {
+    return fail("COMMON_003", "Chưa có ca nào đang dùng, hãy thêm ca hoặc chạy seed");
   }
-  const shiftDefaults: RatePair = { morningRate: shiftRates.morning, afternoonRate: shiftRates.afternoon };
 
-  const hasRate = new Set(existing.map((r) => r.userId));
-  const previousByUser = new Map(previous.map((r) => [r.userId, r]));
+  const existingByUser = groupByUser(existing);
+  const previousByUser = groupByUser(previous);
 
-  const rows = staff
-    .filter((s) => !hasRate.has(s.id))
-    .map((s) => ({
-      userId: s.id,
-      month,
-      ...resolveInitialRates({
-        previous: previousByUser.get(s.id) ?? null,
-        userDefaultRate: s.defaultRate,
-        shiftDefaults,
-      }),
-    }));
+  const rows = staff.flatMap((s) => {
+    const have = existingByUser.get(s.id) ?? {};
+    const last = previousByUser.get(s.id);
+    return shifts
+      .filter((shift) => have[shift.id] === undefined)
+      .map((shift) => ({
+        userId: s.id,
+        month,
+        shiftId: shift.id,
+        rate: resolveInitialRate({
+          previous: last?.[shift.id],
+          hadPreviousMonth: last !== undefined,
+          userDefaultRate: shift.isSystem ? s.defaultRate : null,
+          shiftDefaultRate: shift.defaultRate,
+        }),
+      }));
+  });
 
   if (rows.length === 0) return ok({ created: 0 });
   const result = await insertRates(rows);
@@ -76,15 +90,16 @@ export async function ensureMonthRatesFor(month: string): Promise<ActionResult<{
 
 export async function saveRatesFor(
   month: string,
-  entries: { userId: number; morningRate: number; afternoonRate: number }[],
+  entries: { userId: number; rates: { shiftId: number; rate: number }[] }[],
 ): Promise<ActionResult<{ saved: number }>> {
   const existing = await findRatesByMonth(month);
-  const hasRate = new Set(existing.map((r) => r.userId));
-  if (entries.some((e) => !hasRate.has(e.userId))) {
+  const have = new Set(existing.map((r) => `${r.userId}:${r.shiftId}`));
+  const rows = entries.flatMap((e) => e.rates.map((r) => ({ userId: e.userId, shiftId: r.shiftId, rate: r.rate })));
+  if (rows.some((r) => !have.has(`${r.userId}:${r.shiftId}`))) {
     return fail("RATE_002", "Chưa có mức lương của tháng này, cần tạo mức lương trước");
   }
   try {
-    await updateRates(month, entries);
+    await updateRates(month, rows);
   } catch (e) {
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2025") {
       return fail("RATE_002", "Chưa có mức lương của tháng này, cần tạo mức lương trước");
@@ -111,10 +126,16 @@ export async function saveProbationRateFor(
   return ok({ probationRate });
 }
 
-// Mức lương của mọi nhân viên có dòng trong tháng, kể cả người đã nghỉ việc. Dùng cho bảng lương.
-export async function getRatesForMonth(month: string, userId?: number): Promise<(RatePair & { userId: number })[]> {
+// Mức lương của mọi nhân viên có mức trong tháng, kể cả người đã nghỉ việc và ca đã ẩn. Dùng cho bảng lương.
+export async function getRatesForMonth(
+  month: string,
+  userId?: number,
+): Promise<{ userId: number; rates: ShiftRates }[]> {
   const rows = await findRatesByMonth(month);
-  return rows.filter((r) => userId === undefined || r.userId === userId);
+  return [...groupByUser(rows.filter((r) => userId === undefined || r.userId === userId))].map(([id, rates]) => ({
+    userId: id,
+    rates,
+  }));
 }
 
 // Tự tạo mức lương còn thiếu, chỉ cho tháng hiện tại (giờ Việt Nam). Các tháng khác (đã qua hoặc chưa tới)
