@@ -31,6 +31,7 @@ model User {
   isProbation  Boolean   @default(false) @map("is_probation")
   officialFrom DateTime? @map("official_from") @db.Date
   createdAt    DateTime  @default(now()) @map("created_at")
+  hiredAt      DateTime? @map("hired_at") @db.Date
 
   shiftRates   ShiftRate[]
   workEntries  WorkEntry[]
