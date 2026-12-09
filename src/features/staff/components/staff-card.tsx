@@ -6,10 +6,13 @@ import { DeleteStaffForm } from "./delete-staff-form";
 
 type StaffCardProps = { staff: StaffItem };
 
-// officialFrom là cột DATE (phần ngày theo UTC).
+// Các ngày từ database được đọc theo giờ Việt Nam.
 function formatDayMonth(date: Date): string {
-  const [, month, day] = date.toISOString().slice(0, 10).split("-");
-  return `${day}/${month}`;
+  return new Intl.DateTimeFormat("vi-VN", {
+    timeZone: "Asia/Ho_Chi_Minh",
+    day: "2-digit",
+    month: "2-digit",
+  }).format(date);
 }
 
 export function StaffCard({ staff }: StaffCardProps) {
@@ -24,6 +27,10 @@ export function StaffCard({ staff }: StaffCardProps) {
           <span className="truncate text-sm text-stone-500">
             {staff.username}
             {staff.defaultRate !== null && ` · ${staff.defaultRate.toLocaleString("vi-VN")}đ/giờ`}
+          </span>
+          <span className="mt-1 text-xs text-stone-500">
+            Ngày vào làm: {staff.hiredAt ? formatDayMonth(staff.hiredAt) : formatDayMonth(staff.createdAt)}
+            {!staff.hiredAt && " (ngày tạo tài khoản)"}
           </span>
           {staff.isProbation ? (
             <span className="mt-1 w-fit rounded-full bg-sky-100 px-2 py-0.5 text-xs font-medium text-sky-800">

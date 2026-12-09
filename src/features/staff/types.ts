@@ -3,6 +3,9 @@ export type StaffItem = {
   username: string;
   fullName: string;
   isActive: boolean;
+  // Thời điểm tạo tài khoản trong database
+  createdAt: Date;
+  hiredAt: Date | null;
   defaultRate: number | null;
   // Đang thử việc
   isProbation: boolean;

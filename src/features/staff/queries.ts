@@ -7,6 +7,8 @@ const STAFF_SELECT = {
   username: true,
   fullName: true,
   isActive: true,
+  createdAt: true,
+  hiredAt: true,
   defaultRate: true,
   isProbation: true,
   officialFrom: true,
@@ -41,7 +43,7 @@ export function insertStaff(data: {
   });
 }
 
-export function updateStaffById(id: number, data: { fullName: string; defaultRate: number | null }) {
+export function updateStaffById(id: number, data: { fullName: string; defaultRate: number | null; hiredAt: Date | null }) {
   return prisma.user.update({ where: { id }, data, select: STAFF_SELECT });
 }
 
