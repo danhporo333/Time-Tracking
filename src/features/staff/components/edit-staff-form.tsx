@@ -14,6 +14,16 @@ export function EditStaffForm({ staff }: EditStaffFormProps) {
     <form action={action} className="flex flex-col gap-3">
       <input type="hidden" name="id" value={staff.id} />
       <label className="field-label">
+        Ngày vào làm
+        <input
+          name="hiredAt"
+          type="date"
+          required
+          defaultValue={(staff.hiredAt ?? staff.createdAt).toISOString().slice(0, 10)}
+          className="input"
+        />
+      </label>
+      <label className="field-label">
         Họ tên
         <input name="fullName" required maxLength={100} defaultValue={staff.fullName} className="input" />
       </label>

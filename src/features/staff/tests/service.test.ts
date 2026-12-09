@@ -22,7 +22,17 @@ import {
   updateStaffAccount,
 } from "../service";
 
-const item = { id: 2, username: "hoang", fullName: "Hoàng", isActive: true, defaultRate: 27000, isProbation: false, officialFrom: null };
+const item = {
+  id: 2,
+  username: "hoang",
+  fullName: "Hoàng",
+  isActive: true,
+  defaultRate: 27000,
+  isProbation: false,
+  officialFrom: null,
+  createdAt: new Date("2026-12-09T00:00:00.000Z"),
+  hiredAt: null,
+};
 
 function errorCode(r: { success: boolean; error?: { code: string } }) {
   return r.success ? null : r.error?.code;
@@ -50,7 +60,7 @@ describe("createStaffAccount", () => {
 describe("updateStaffAccount và resetStaffPassword", () => {
   it("không tìm thấy trả STAFF_002", async () => {
     vi.mocked(queries.findUserRole).mockResolvedValue(null);
-    expect(errorCode(await updateStaffAccount(9, { fullName: "A", defaultRate: null }))).toBe("STAFF_002");
+    expect(errorCode(await updateStaffAccount(9, { fullName: "A", defaultRate: null, hiredAt: item.hiredAt }))).toBe("STAFF_002");
     expect(errorCode(await resetStaffPassword(9, "mk1234"))).toBe("STAFF_002");
   });
   it("tài khoản chủ quán coi như không tồn tại, không ghi DB", async () => {

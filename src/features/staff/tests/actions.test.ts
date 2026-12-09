@@ -28,7 +28,7 @@ describe("kiểm tra quyền", () => {
     vi.mocked(requireOwner).mockRejectedValue(new Error("NEXT_REDIRECT"));
     const actions = [
       () => createStaff(undefined, form({ username: "abc", fullName: "A", password: "mk1234", defaultRate: "" })),
-      () => updateStaff(undefined, form({ id: "2", fullName: "A", defaultRate: "" })),
+      () => updateStaff(undefined, form({ id: "2", fullName: "A", defaultRate: "", hiredAt: "2026-12-09" })),
       () => resetPassword(undefined, form({ id: "2", newPassword: "mk1234" })),
       () => setStaffActive(undefined, form({ id: "2", isActive: "false" })),
     ];

@@ -52,7 +52,7 @@ export async function createStaffAccount(input: {
 
 export async function updateStaffAccount(
   id: number,
-  input: { fullName: string; defaultRate: number | null },
+  input: { fullName: string; defaultRate: number | null; hiredAt: Date | null },
 ): Promise<ActionResult<StaffItem>> {
   if (!(await findStaffId(id))) return NOT_FOUND();
   return ok(await updateStaffById(id, input));

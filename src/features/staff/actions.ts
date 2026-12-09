@@ -49,6 +49,7 @@ export async function createStaff(
     fullName: field(formData, "fullName"),
     password: field(formData, "password"),
     defaultRate: field(formData, "defaultRate"),
+    hiredAt: field(formData, "hiredAt"),
     isProbation: field(formData, "isProbation"),
   });
   if (!parsed.success) return invalid(parsed.error.issues, parsed.error.flatten());
